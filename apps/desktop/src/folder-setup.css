@@ -1,0 +1,13 @@
+.folder-dialog { width:min(600px,calc(100vw - 40px)); padding:0; border-color:var(--border); background:var(--panel); max-height:calc(100dvh - 40px); overflow:hidden; }
+.folder-dialog[open] {display:flex;flex-direction:column;}
+.folder-dialog>.section-heading { flex-shrink:0; padding:18px 24px; border-bottom:1px solid var(--border); }
+.folder-dialog h2 {font-size:20px;margin:0;}
+.folder-open-form {display:flex;flex-direction:column;min-height:0;}
+.folder-dialog-body { padding:20px 24px; overflow:auto; min-height:0; }
+.folder-dialog .folder-intro { font-size:13px; margin:0 0 20px; color:var(--muted); }
+.folder-dialog .folder-field { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+.folder-dialog label {display:block;margin-bottom:16px;font-size:13px;}
+.folder-dialog input {width:100%;min-width:0;box-sizing:border-box;margin-top:8px;padding:11px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:inherit;font:inherit;line-height:1.5;}.folder-dialog input:focus-visible {outline:2px solid var(--brand-accent);outline-offset:2px;}
+.folder-field button {align-self:end;}
+.folder-open-footer {display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;border-top:1px solid var(--border);flex-shrink:0;}
+@media(max-width:620px){.folder-dialog-body {padding:16px;}.folder-open-footer,.folder-dialog>.section-heading {padding:16px;}}

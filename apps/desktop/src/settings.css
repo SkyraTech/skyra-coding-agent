@@ -1,0 +1,54 @@
+/* Settings shell only. Other review and approval dialogs keep their own geometry. */
+.settings-dialog.preferences-dialog { width:min(1040px,calc(100vw - 48px)); height:min(780px,calc(100dvh - 48px)); padding:0; overflow:hidden; background:var(--canvas); }
+.preferences-dialog[open] { display:flex; flex-direction:column; }
+.preferences-dialog .preferences-header { flex-shrink:0; height:70px; padding:0 24px; margin:0; border-bottom:1px solid var(--border); }
+.preferences-dialog .preferences-header h2 { font-size:20px; margin:0; letter-spacing:-.025em; }
+.preferences-header>button { display:grid; place-items:center; width:34px; height:34px; padding:0; border-color:transparent; background:transparent; font-size:18px; }
+.preferences-header>button:hover { background:var(--panel); }
+.preferences-layout { display:grid; grid-template-columns:190px minmax(0,1fr); flex:1; min-height:0; }
+.preferences-nav { display:flex; flex-direction:column; padding:20px 12px; gap:5px; border-right:1px solid var(--border); background:var(--neutral-surface); min-height:0; overflow:auto; }
+.preferences-nav>button { display:flex; align-items:center; gap:11px; flex-shrink:0; text-align:left; font-size:12px; padding:11px 12px; border:1px solid transparent; background:transparent; border-radius:7px; }
+.preferences-nav>button>span { color:var(--muted); width:17px; text-align:center; font-size:15px; }
+.preferences-nav>button[aria-selected=true] { background:color-mix(in srgb,var(--brand-accent) 9%,var(--canvas)); border-color:color-mix(in srgb,var(--brand-accent) 16%,transparent); color:var(--brand-accent); }
+.preferences-nav>button[aria-selected=true]>span { color:inherit; }
+.preferences-brand { margin-top:auto; padding:28px 12px 0; color:var(--muted); font-size:10px; font-weight:600; letter-spacing:.13em; line-height:2; }
+.preferences-brand small { font-weight:400; letter-spacing:0; font-size:10px; }
+.preferences-content { padding:28px 30px; overflow:auto; min-width:0; min-height:0; scrollbar-width:thin; }
+.preferences-content [role=tabpanel][hidden] { display:none!important; }
+.preferences-content [role=tabpanel] { min-width:0; outline-offset:5px; }
+.preferences-page-heading { margin-bottom:24px; }
+.preferences-page-heading>h3 { margin:0 0 7px; font-size:19px; letter-spacing:-.025em; }
+.preferences-page-heading>p { color:var(--muted); margin:0; font-size:12px; line-height:1.7; }
+.preferences-content .provider-catalogue { border:0; margin:0 0 24px; padding:0; }
+.preferences-content .provider-catalogue>h3 { font-size:13px; margin:0 0 7px; }
+.preferences-content .provider-catalogue>p { margin:0 0 14px; color:var(--muted); }
+.preferences-content .provider-catalogue>ul { margin:14px 0 20px; }
+.preferences-content .provider-catalogue>ul>li { padding:12px 0; margin:0; border-bottom:1px solid var(--border); gap:12px; }
+.provider-identity { display:flex; flex:1; flex-direction:column; min-width:120px; gap:3px; }
+.provider-identity strong { font-size:13px; font-weight:550; }
+.provider-identity small { font-size:11px; color:var(--muted); }
+.provider-availability { font-size:10px; color:var(--muted); }
+.preferences-content .provider-catalogue>ul>li>button { margin:0; padding:6px 10px; font-size:11px; }
+.provider-editor { margin:18px 0; }
+.provider-editor>summary { font-size:12px; color:var(--brand-accent); padding:10px 0; cursor:pointer; }
+.preferences-content .credential-status { border-top:1px solid var(--border); padding-top:20px; }
+.preferences-content .credential-status h3 { font-size:13px; }
+.preferences-content .credential-status li { padding:6px 0; font-size:11px; overflow-wrap:anywhere; }
+.preferences-content .model-visibility { margin-top:18px; }
+.preferences-content .model-visibility-list { max-height:360px; }
+.preferences-content .model-visibility-row small:empty { display:none; }
+.preferences-content .open-folder { padding:12px 14px; font-size:12px; border-radius:7px; }
+.settings-about { display:flex; align-items:center; gap:16px; padding:16px 0 24px; }
+.settings-about .brand-mark { width:52px; height:52px; display:grid; place-items:center; border-radius:12px; font-size:20px; }
+.settings-about h3 { font-size:20px; margin:0 0 5px; }
+.settings-about p { margin:0; color:var(--muted); }
+@media(max-width:720px) {
+  .settings-dialog.preferences-dialog { width:calc(100vw - 20px); height:calc(100dvh - 20px); max-height:calc(100dvh - 20px); }
+  .preferences-dialog .preferences-header { height:58px; padding:0 18px; }
+  .preferences-layout { grid-template-columns:150px minmax(0,1fr); }
+  .preferences-nav { padding:14px 8px; }
+  .preferences-nav>button { padding:10px 8px; font-size:11px; gap:6px; }
+  .preferences-content { padding:22px 18px; }
+  .preferences-content .model-visibility-row { flex-wrap:wrap; }
+  .preferences-content .model-check-status { margin-left:26px; max-width:none; text-align:left; }
+}

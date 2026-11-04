@@ -1,0 +1,25 @@
+node_modules/
+dist/
+target/
+.runtime/
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.log
+*.sqlite*
+__pycache__/
+*.egg-info/
+.pytest_cache/
+test-results/
+playwright-report/
+apps/desktop/src-tauri/gen/
+connection.json
+auth.json
+postgres.json
+services/coding/build/
+
+# Generated interface preview screenshots
+.results/
+
+packages/file-skills/build/

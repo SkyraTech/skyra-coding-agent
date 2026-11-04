@@ -1,0 +1,12 @@
+[[permission]]
+identifier = "allow-service-request"
+description = "Request allowlisted coding-service operations through the native host."
+commands.allow = ["service_request"]
+[[permission]]
+identifier = "allow-connection-status"
+description = "Read readiness without exposing secrets."
+commands.allow = ["connection_status"]
+[[permission]]
+identifier = "allow-choose-project-folder"
+description = "Open the owner-bound Windows folder picker; grants no source or execution access."
+commands.allow = ["choose_project_folder"]

@@ -1,0 +1,11 @@
+{
+  "identifier": "main-window",
+  "description": "Built-in coding workbench only; native host owns credentials and fixed loopback transport.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-service-request",
+    "allow-connection-status",
+    "allow-choose-project-folder"
+  ]
+}

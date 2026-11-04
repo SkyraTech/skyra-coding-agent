@@ -1,0 +1,58 @@
+import {test,expect} from '@playwright/test';
+test('saved chat task opens read-only changes, execution and delivery without changing current work',async({page})=>{
+  await page.goto('/?preview=1');
+  await page.getByLabel('Coding task',{exact:true}).fill('Keep this unsent draft');
+  await page.getByRole('button',{name:'View task and changes',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Historical task review'});
+  await expect(panel).toContainText('Snapshot tests passed');
+  await panel.getByRole('tab',{name:'Changes',exact:true}).click();
+  await expect(panel.locator('.added')).toContainText('42');
+  await expect(panel.getByRole('checkbox',{name:'I reviewed the proposed changes',exact:true})).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:'Accept proposal and run protected tests',exact:true})).toHaveCount(0);
+  await panel.getByRole('tab',{name:'Checks',exact:true}).click();
+  await expect(panel).toContainText('failed · expected failure · expectation met');
+  await expect(panel).toContainText('succeeded · expected success · expectation met');
+  await panel.getByRole('tab',{name:'Application',exact:true}).click();
+  await expect(panel).toContainText('succeeded');
+  await expect(panel.getByRole('button',{name:'Queue reviewed source delivery',exact:true})).toHaveCount(0);
+  await panel.getByRole('button',{name:'Back to chat',exact:false}).click();
+  await expect(page.getByRole('button',{name:'View task and changes',exact:true})).toBeFocused();
+  await expect(page.getByLabel('Coding task',{exact:true})).toHaveValue('Keep this unsent draft');
+  await expect(page.getByRole('region',{name:'Latest task status',exact:true})).toHaveCount(0);
+  await page.screenshot({path:'../../.runtime/task-history-workspace-preserved.png'});
+});
+test('historical task response from another project cannot expose its proposal or controls',async({page})=>{
+  await page.goto('/?preview=1&foreignHistory=1');
+  await page.getByRole('button',{name:'View task and changes',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Historical task review'});
+  await expect(panel.getByRole('alert')).toContainText('could not be verified');
+  await expect(panel.getByRole('tab')).toHaveCount(0);
+  await expect(panel.locator('.changed-files')).toHaveCount(0);
+});
+test('historical inspection does not replace a running selected task',async({page})=>{
+  await page.goto('/?preview=1');
+  await page.getByLabel('Coding task',{exact:true}).fill('Implement the current feature');
+  await page.getByRole('button',{name:/^Start task/}).click();
+  await page.getByRole('button',{name:'View task and changes',exact:true}).first().click();
+  await expect(page.getByRole('region',{name:'Historical task review'})).toContainText('previous-task');
+  await page.getByRole('button',{name:'Back to chat',exact:false}).click();
+  await expect(page.locator('.task-card')).toContainText('Proposal ready for review');
+  await expect(page.getByRole('region',{name:'Latest task status',exact:true})).toContainText('Proposed file changes are ready');
+});
+test('reviewable task has no acceptance controls in historical view and retains its real current review',async({page})=>{
+  await page.goto('/?preview=1');
+  await page.getByLabel('Coding task',{exact:true}).fill('Implement the current feature');
+  await page.getByRole('button',{name:/^Start task/}).click();
+  await page.getByRole('button',{name:'View task and changes',exact:true}).last().click();
+  const panel=page.getByRole('region',{name:'Historical task review'});
+  await expect(panel).toContainText('Implement the current feature');
+  await expect(panel.locator('.original-request')).not.toHaveAttribute('open','');
+  await expect(panel.getByRole('tab',{name:'Changes',exact:true})).toBeInViewport();
+  await panel.getByRole('tab',{name:'Changes',exact:true}).click();
+  await expect(panel.locator('.added')).toContainText('30_000');
+  await expect(panel.getByRole('button',{name:'Accept proposal and run protected tests',exact:true})).toHaveCount(0);
+  await page.screenshot({path:'../../.runtime/task-history-read-only.png'});
+  await panel.getByRole('button',{name:'Back to chat',exact:false}).click();
+  await page.getByRole('button',{name:/^Review proposed changes/}).click();
+  await expect(page.getByRole('button',{name:'Accept proposal and run protected tests',exact:true})).toBeDisabled();
+});

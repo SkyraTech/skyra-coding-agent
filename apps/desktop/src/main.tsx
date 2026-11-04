@@ -1,0 +1,11 @@
+import { initializeTheme } from './ThemeControl';
+import { createRoot } from "react-dom/client";
+import App from "./App";
+import "./style.css";
+import "./branding.css";
+import "./workspace.css";
+import "./review.css";
+import "./settings.css";
+import './folder-setup.css';
+initializeTheme();
+createRoot(document.getElementById("root")!).render(<App />);

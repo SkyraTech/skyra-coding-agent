@@ -1,0 +1,71 @@
+import {test,expect} from '@playwright/test';
+test('conversation separates readable saved summaries from technical evidence and keeps code inert',async({page})=>{
+  const keyErrors:string[]=[];page.on('console',msg=>{if(msg.type()==='error'&&/same key|unique.*key/i.test(msg.text()))keyErrors.push(msg.text());});
+  await page.goto('/?preview=1&conversationDesign=1&conversationSafety=1');
+  const transcript=page.getByLabel('Session transcript');
+  await expect(transcript).toContainText('Changes ready to review');
+  await expect(transcript).toContainText('Snapshot tests passed');
+  await expect(transcript).toContainText('Delivery to the source folder is a separate step');
+  expect(await transcript.locator('details[open]').count()).toBe(0);
+  await expect(transcript.locator('.message-code code')).toHaveText('export const timeout = 30_000;');
+  await expect(transcript.locator('img')).toHaveCount(0);
+  expect(await page.evaluate(()=>Boolean((window as any).conversationExecuted))).toBe(false);
+  if(await transcript.locator('.activity-group').count())await transcript.locator('.activity-group>summary').last().click();
+  await transcript.locator('.tool-event details summary').last().click();
+  await expect(transcript.locator('details').last()).toContainText('coding.observed');
+  const user=await transcript.locator('.message.user').boundingBox(),assistant=await transcript.locator('.message.assistant').boundingBox();
+  expect(user!.x).toBeGreaterThanOrEqual(assistant!.x);
+  expect(keyErrors).toEqual([]);
+  await page.goto('/?preview=1&conversationDesign=1');
+  await expect(transcript).toContainText('Snapshot tests passed');
+  await page.locator('.conversation-scroll').evaluate(el=>{el.scrollTop=0;});
+  await page.screenshot({path:'../../.runtime/conversation-light.png'});
+  await page.getByRole('button',{name:/Settings/}).click();
+  await page.getByLabel('Appearance',{exact:true}).selectOption('dark');
+  await page.keyboard.press('Escape');
+  await page.screenshot({path:'../../.runtime/conversation-dark.png'});
+});
+test('reader can return to latest history without navigating a popup',async({page})=>{
+  await page.goto('/?preview=1&longHistory=1');
+  const scroll=page.locator('.conversation-scroll');
+  await scroll.evaluate(el=>{el.scrollTop=0;});
+  const latest=page.getByRole('button',{name:'Jump to latest',exact:false});
+  await expect(latest).toBeVisible();await latest.click();
+  expect(await scroll.evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight)).toBeLessThan(48);
+  await expect(latest).toHaveCount(0);
+});
+test('current task status sits in the conversation and opens existing review controls',async({page})=>{
+  await page.setViewportSize({width:880,height:800});
+  await page.goto('/?preview=1');
+  await page.getByLabel('Coding task',{exact:true}).fill('Implement the selected change');
+  await page.getByRole('button',{name:/^Start task/}).click();
+  const status=page.getByRole('region',{name:'Latest task status',exact:true});
+  await expect(status).toBeInViewport();await expect(status).toContainText('Proposed file changes are ready');
+  await status.getByRole('button',{name:'Review changes',exact:true}).click();
+  await expect(page.getByRole('tab',{name:'Changes',exact:true})).toHaveAttribute('aria-selected','true');
+});
+
+test('saved current status is shown once with a task-details action',async({page})=>{
+  await page.goto('/?preview=1');
+  await page.getByLabel('Coding task',{exact:true}).fill('Implement the selected change');
+  await page.getByRole('button',{name:/^Start task/}).click();
+  await page.getByRole('button',{name:'Inspector',exact:false}).click();
+  await page.getByRole('button',{name:'Record status in history',exact:true}).click();
+  await expect(page.getByLabel('Session transcript')).toContainText('Changes ready to review');
+  await expect(page.locator('.conversation-task')).toHaveCount(0);
+  await expect(page.locator('.conversation-task-recorded button')).toHaveText('View task details');
+});
+test('older-page anchoring accounts for opened technical records',async({page})=>{
+  await page.goto('/?preview=1&longHistory=1');
+  await page.getByLabel('Coding task',{exact:true}).fill('Implement the selected change');
+  await page.getByRole('button',{name:/^Start task/}).click();
+  const transcript=page.getByLabel('Session transcript');
+  if(await transcript.locator('.activity-group').count())await transcript.locator('.activity-group>summary').last().click();
+  await transcript.locator('.tool-event details summary').last().click();
+  const scroll=page.locator('.conversation-scroll');
+  const anchor=transcript.locator('[data-message-id]').first(),id=await anchor.getAttribute('data-message-id');
+  const before=await scroll.evaluate(el=>{el.scrollTop=0;return el.querySelector('[data-message-id]')!.getBoundingClientRect().y;});
+  await expect(transcript.locator('[data-message-id]')).toHaveCount(42);
+  const after=await transcript.locator(`[data-message-id="${id}"]`).boundingBox();
+  expect(Math.abs(after!.y-before)).toBeLessThan(3);
+});

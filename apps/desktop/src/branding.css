@@ -1,0 +1,76 @@
+/* Product identity, typography, themes and brand components. Layout stays in style.css. */
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+
+:root {
+  --font-interface: "Inter Variable", Inter, sans-serif;
+  --font-code: "JetBrains Mono", monospace;
+  font-family: var(--font-interface);
+  color: light-dark(#18181b, #f4f4f5);
+  background: light-dark(#ffffff, #080808);
+  font-synthesis: none;
+  font-weight: 400;
+  --muted: light-dark(#52525b, #a1a1aa);
+  --border: light-dark(#18181b10, #ffffff10);
+  --cyan: var(--brand-accent);
+  --panel: light-dark(#fafafa, #0c0c0c);
+  --syntax-keyword: light-dark(#1557b0, #91caff);
+  --syntax-string: light-dark(#116632, #a3d6a1);
+  --syntax-number: light-dark(#995100, #f3c78a);
+  --syntax-comment: light-dark(#59636f, #a1aab5);
+  --syntax-title: light-dark(#006b76, #79d6df);
+}
+
+.brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-decoration: none;
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -1px;
+  padding: 0 12px;
+}
+
+.brand-symbol {
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--brand-accent);
+  border: 1px solid color-mix(in srgb, var(--brand-accent) 27.06%, transparent);
+  border-radius: 10px;
+  width: 34px;
+  height: 38px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--brand-accent) 13.33%, transparent), color-mix(in srgb, var(--brand-accent) 3.14%, transparent));
+  box-shadow: inset 0 1px 1px light-dark(#18181b20, #ffffff20);
+}
+
+.brand-product {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 550;
+  letter-spacing: 2px;
+  margin-left: 9px;
+  color: light-dark(#52525b, #a1a1aa);
+}
+
+/* Skyra appearance foundation. Native controls follow the selected color scheme. */
+:root { color-scheme: light; --brand-accent: #2563eb; --canvas: #fff; --ink: #18181b; --neutral-border: #e4e4e7; --neutral-surface: #fafafa; font-family: var(--font-interface); color: var(--ink); background: var(--canvas); }
+:root[data-theme="dark"] { color-scheme: dark; --brand-accent: #60a5fa; --canvas: #000; --ink: #f4f4f5; --neutral-border: #27272a; --neutral-surface: #111; }
+body, #root { background: var(--canvas); color: var(--ink); }
+button, input, select, textarea { font-family: inherit; }
+pre, code, kbd, .mono { font-family: var(--font-code); font-size: .9em; }
+h1, h2, h3 { font-family: var(--font-interface); letter-spacing: -.035em; }
+.sidebar { background: var(--neutral-surface); }
+.appearance-control { display: flex; align-items: center; gap: 12px; margin: 20px 0; padding: 10px 0; border-top: 1px solid var(--neutral-border); border-bottom: 1px solid var(--neutral-border); font-size: 11px; font-weight: 500; color: light-dark(#52525b,#a1a1aa); }
+.appearance-control select { margin-left: auto; width: auto; min-width: 82px; font-size: 11px; padding: 6px 9px; border: 1px solid var(--neutral-border); background: var(--canvas); color: var(--ink); border-radius: 7px; }
+.brand, .wordmark { color: var(--ink); font-family: var(--font-interface); font-weight: 650; letter-spacing: -.055em; }
+.brand-symbol, .brand-mark { color: var(--brand-accent); background: var(--canvas); border: 1px solid var(--neutral-border); box-shadow: inset 0 1px 0 light-dark(#fff,#ffffff12); }
+.brand-symbol { font-family: var(--font-code); font-size: 17px; letter-spacing: -3px; width: 38px; height: 38px; }
+.brand-product { color: var(--brand-accent); font-size: 11px; letter-spacing: .1em; font-weight: 650; }
+.brand-caption { color: light-dark(#71717a,#a1a1aa); font-size: 10px; margin: 12px 0 0 12px; letter-spacing: -.01em; }
+.wordmark span { color: light-dark(#71717a,#a1a1aa); letter-spacing: .1em; font-size: 8px; margin-top: 8px; }
+.brand-mark svg { width: 30px; height: 30px; }
+
+.workbench, .conversation, .main { background: var(--canvas); }

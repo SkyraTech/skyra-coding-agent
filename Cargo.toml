@@ -1,0 +1,9 @@
+[workspace]
+members = ["apps/desktop/src-tauri", "packages/native-transport"]
+resolver = "2"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"

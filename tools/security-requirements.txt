@@ -1,0 +1,17 @@
+pip==26.2.2
+setuptools==84.1.0
+# Tested isolated local scanners; network secret verification must stay disabled.
+bandit==1.9.4
+certifi==2026.10.23
+charset-normalizer==3.5.2
+colorama==0.4.6
+detect-secrets==1.5.0
+idna==3.20
+markdown-it-py==4.2.0
+mdurl==0.1.2
+Pygments==2.21.0
+PyYAML==6.0.3
+requests==2.34.2
+rich==15.0.0
+stevedore==5.9.1
+urllib3==2.8.0

@@ -1,0 +1,1 @@
+{"name":"skyra-local-security-tools","private":true,"type":"module","dependencies":{"@typescript-eslint/parser":"8.72.1","eslint":"10.13.0","eslint-plugin-no-unsanitized":"4.1.5","eslint-plugin-security":"4.2.0"}}
