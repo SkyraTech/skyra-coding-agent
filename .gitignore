@@ -23,3 +23,32 @@ services/coding/build/
 .results/
 
 packages/file-skills/build/
+
+# Local environments, caches and generated output
+.tmp/
+.cache/
+.pnpm-store/
+tmp/
+logs/
+blob-report/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+build/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

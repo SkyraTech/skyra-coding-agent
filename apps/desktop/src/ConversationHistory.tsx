@@ -158,6 +158,7 @@ export default function ConversationHistory({
       ref={node}
       className="conversation-scroll"
       aria-label="Conversation messages"
+      aria-busy={busy||loadingOlder}
       tabIndex={0}
       onWheel={event=>{if(event.deltaY<0&&(node.current?.scrollTop??100)<64)void requestOlder();}}
       onKeyDown={event=>{if(event.target===event.currentTarget&&['ArrowUp','PageUp','Home'].includes(event.key)&&(node.current?.scrollTop??100)<64)void requestOlder();}}

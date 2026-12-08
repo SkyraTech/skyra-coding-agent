@@ -12,7 +12,7 @@ import time
 from skyra_coding.workspace import relative, checked, BoundaryError
 from skyra_file_skills import LocalFiles, TEXT_EXTENSIONS, safe_name, redact
 from skyra_file_skills.readers import decode_text
-from jarvis_core.store import encode
+from .canonical import encode
 
 SKIP={'.git','.runtime','node_modules','venv','.venv','dist','build','target','bin','obj',
       '.aws','.ssh','.codex','.idea','.next','.nuxt','coverage','logs','downloads','reports','temp_docx','docprops','_rels'}
@@ -226,7 +226,7 @@ def inspect(root,request):
         for group in sorted(buckets,key=lambda group:(-rank(buckets[group][0]),group)):
             balanced.append(buckets[group].pop(0))
             if not buckets[group]:del buckets[group]
-    enriched=set()
+    enriched=set();fallback=[]
     for rel in balanced:
         if time.monotonic()>started+10:limited=True;break
         if accelerated and matched and rel not in matched and Path(rel).suffix.lower() not in {'.csproj','.toml'} and Path(rel).name!='package.json':continue
@@ -241,21 +241,23 @@ def inspect(root,request):
         except (OSError,ValueError,BoundaryError):skipped+=1;continue
         evidence=excerpt(rel,text,query)
         if evidence:
-            candidates=[item for item in candidates if item['path']!=rel];candidates.append(evidence);enriched.add(rel)
+            candidates=[item for item in candidates if item['path']!=rel];candidates.append(evidence);enriched.add(rel);matched.add(rel)
         elif Path(rel).name in {'package.json','pyproject.toml','requirements.txt','cargo.toml','go.mod'} or Path(rel).suffix.lower()=='.csproj':
             if Path(rel).name=='package.json':
                 try:
                     value=json.loads(text);text=json.dumps({key:sorted(value[key])[:50] for key in ('dependencies','devDependencies') if isinstance(value.get(key),dict)},indent=2)
                 except (ValueError,AttributeError):continue
             candidates.append({'path':rel,'content':'\n'.join(redact(line) for line in text.splitlines()[:8])[:900],'score':1,'evidence_kind':'manifest_summary'})
-        elif not matched and len(candidates)<12:
+        elif not matched and len(fallback)<12:
             lines=[]
             for line in text.splitlines()[:16]:
                 rendered=redact(line)
                 if len('\n'.join(lines+[rendered]))>1000:break
                 lines.append(rendered)
-            if lines:candidates.append({'path':rel,'start_line':1,'end_line':len(lines),'content':'\n'.join(lines),'score':0})
+            if lines:fallback.append({'path':rel,'start_line':1,'end_line':len(lines),'content':'\n'.join(lines),'score':0})
         if accelerated and len(enriched)>=30:break
+    if not matched:
+        candidates.extend(fallback[:max(0,12-len(candidates))])
     specific=[term for term in query if not term.isdigit()]
     for item in candidates:
         item['score']+=sum(12*item['path'].lower().count(term)+12*(term in Path(item['path']).name.lower()) for term in specific)

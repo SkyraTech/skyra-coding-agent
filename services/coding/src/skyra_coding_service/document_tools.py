@@ -1,6 +1,6 @@
 """Bounded model-facing document decisions; identity and outputs stay host-owned."""
 import hashlib
-from jarvis_core.store import encode
+from .canonical import encode
 from skyra_file_skills.document_agent import DocumentJobRequest
 from skyra_file_skills.document_agent.mcp_binding import DocumentBinding
 from skyra_file_skills.formats.word.schema import CREATE_SCHEMA, EDIT_SCHEMA

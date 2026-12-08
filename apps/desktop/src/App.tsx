@@ -1,778 +1,2356 @@
-import type {EvidenceSection} from "./OutcomeSummary";
+import type { EvidenceSection } from "./OutcomeSummary";
+
 import HistoricalTask from "./HistoricalTask";
+
 import InspectorPane from "./InspectorPane";
+
 import ThemeControl from "./ThemeControl";
-import * as catalog from "../../../packages/client/src/catalog.ts";
-import { identifier } from "../../../packages/client/src/index.ts";
-import { transport } from "./transport";
-import { commands } from "./workbenchService";
+
+import { transport, api } from "./transport";
+
 import useWorkbench from "./useWorkbench";
+
 import { stateLabel, taskProgress } from "./taskPresentation";
-import Approval from "./Approval";
+
 import ConversationHistory from "./ConversationHistory";
-import Review from "./Review";
-import RequestChanges from './RequestChanges';
-import { useState,useRef } from "react";
-import ChatFiles from './ChatFiles';
-import ConnectionStatus from './ConnectionStatus';
-import AttachmentInput,{type AttachmentHandle} from './AttachmentInput';
+
+import RequestChanges from "./RequestChanges";
+
+import { useState, useEffect, lazy, Suspense } from "react";
+
+import ConnectionStatus from "./ConnectionStatus";
+
 import WorkspaceOnboarding, { WorkspaceLocation } from "./WorkspaceOnboarding";
+
 import OwnerSetup from "./OwnerSetup";
+
 import SourceSetup from "./SourceSetup";
+
 import RuntimeSetup from "./RuntimeSetup";
-import SourceDelivery from "./SourceDelivery";
+
 import Settings from "./Settings";
+
 import ProviderCatalogue from "./ProviderCatalogue";
+
 import CredentialStatus from "./CredentialStatus";
+
 import ModelBrowser from "./ModelBrowser";
-import ModelPicker, {type ModelChoice} from "./ModelPicker";
-import {prepareModel} from "./modelPreparation";
+
 import ModelBindingSetup from "./ModelBindingSetup";
+
 import ChatSidebar from "./ChatSidebar";
+
 import ProjectSwitcher from "./ProjectSwitcher";
+
 import MessageSearch from "./MessageSearch";
+
+import AuthSessionBar from "./AuthSessionBar";
+
+import ProjectDashboard from "./ProjectDashboard";
+
+import WorkspaceExplorer from "./WorkspaceExplorer";
+
+import ConversationContext from "./ConversationContext";
+
+import TaskConsole from "./TaskConsole";
+
+import ApprovalConsole from "./ApprovalConsole";
+
+import DeliveryStatusView from "./DeliveryStatusView";
+
+import ProposalViewer from "./ProposalViewer";
+import CloudModelSettings from "./CloudModelSettings";
+import AgentChatView from "./AgentChatView";
+
+
+
+const ChatFiles = lazy(() => import("./ChatFiles"));
+
+
+
 export default function App() {
-  const [historyView,setHistoryView]=useState<{id:string;project:string;session:string;section:EvidenceSection;ticket:number}|null>(null);
+
+  const [historyView, setHistoryView] = useState<{
+
+    id: string;
+
+    project: string;
+
+    session: string;
+
+    section: EvidenceSection;
+
+    ticket: number;
+
+  } | null>(null);
+
   const [chatListReset, setChatListReset] = useState(0);
-  const [chatTitle, setChatTitle] = useState({
-    project: "",
-    session: "",
-    title: "",
-  });
-  const [taskMode,setTaskMode]=useState<'chat'|'build'>(()=>{try{return localStorage.getItem('skyra-code.task-mode.v1')==='build'?'build':'chat';}catch{return 'chat';}});
-  const [chatSending,setChatSending]=useState<{project:string;session:string}|null>(null);
-  const attachmentInput=useRef<AttachmentHandle>(null);
-  const [attachmentHost,setAttachmentHost]=useState<HTMLDivElement|null>(null);
-  const [attached,setAttached]=useState<{project:string;session:string;ids:string[];blocked:boolean}|null>(null);
+
+
+
   const [settings, setSettings] = useState(false);
-  const [settingsSection,setSettingsSection]=useState<'appearance'|'models'|'project'>('appearance');
+
+  const [settingsSection, setSettingsSection] = useState<"appearance" | "models" | "project">("appearance");
+
   const [ownerSetup, setOwnerSetup] = useState(false);
-  const [preferredProvider,setPreferredProvider]=useState<string|undefined>(undefined);
-  const [approvedModel,setApprovedModel]=useState<{project:string;session:string;id:string}|null>(null);
-  const [modelChoice,setModelChoice]=useState<{project:string;session:string;choice:ModelChoice|null}|null>(null);
+
+  const [preferredProvider, setPreferredProvider] = useState<string | undefined>(undefined);
+
   const [sourceSetup, setSourceSetup] = useState(false);
+
   const [runtimeSetup, setRuntimeSetup] = useState(false);
-  const [onboarding, setOnboarding] = useState(() => {
+
+
+
+  // Layout and view state
+
+  const [mainTab, setMainTab] = useState<
+
+    "dashboard" | "split" | "workspace" | "agent_chat" | "chat" | "proposals" | "tasks" | "approvals" | "deliveries" | "workbench"
+
+  >("agent_chat");
+
+  const [inspectorTab, setInspectorTab] = useState<"proposals" | "approvals" | "tasks" | "deliveries" | "overview">("proposals");
+
+  const [sidebarTab, setSidebarTab] = useState<"explorer" | "chats">("chats");
+
+  const [activeSourceFile, setActiveSourceFile] = useState<string>("calculator.py");
+
+  const [activeSourceLine] = useState<number | null>(null);
+
+
+
+  // Resizable workbench panel dimensions & collapse states (SKYRA-C-10 Workstream A)
+
+  const [sidebarWidth, setSidebarWidth] = useState<number>(240);
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+
+  const [inspectorWidth, setInspectorWidth] = useState<number>(340);
+
+  const [editorSplitRatio, setEditorSplitRatio] = useState<number>(50);
+
+  const [moreMenuOpen, setMoreMenuOpen] = useState<boolean>(false);
+
+
+
+  const [currentDevProject, setCurrentDevProject] = useState<string>(() => {
     try {
-      return !!localStorage.getItem("skyra-code.workspace-intent.v1");
-    } catch {
-      return false;
-    }
-  });
-  const {
-    openRegisteredProject,
-    ready,
-    loading,
-    error,
-    notice,
-    projects,
-    project,
-    data,
-    session,
-    connection,
-    messages,
-    messageFocus,
-    openMessage,
-    latestMessages,
-    more,
-    jobs,
-    task,
-    draft,
-    draftIssue,
-    draftBlocked,
-    draftReady,
-    discardDraft,
-    reloadDraft,
-    pending,
-    busy,
-    tab,
-    inspector,
-    pendingCorrupt,
-    preview,
-    selected,
-    eligible,
-    current,
-    setProject,
-    setSession,
-    setConnection,
-    setDraft,
-    setTab,
-    setInspector,
-    action,
-    projectData,
-    loadMessages,
-    refreshTask,
-    showTask,
-    send,
-    sendChat,
-    retryChat,
-    stopChat,
-    pendingChat,
-    chatActivity,
-    withdrawPending,
-  } = useWorkbench();
-  const activeAttachments=attached?.project===project&&attached.session===session?attached:null;
-  const draftSnapshot=useRef(draft);draftSnapshot.current=draft;
-  const newChat = () =>
-    void action(async () => {
-      const p = project;
-      const raw = catalog.object(
-        await transport.post(`/v1/projects/${p}/conversations`),
-      );
-      const id = identifier(catalog.text(raw.conversation_id, 64));
-      await projectData(p);
-      if (current.current.project === p) {
-        setSession(id);
-        setChatListReset((value) => value + 1);
+      const raw = localStorage.getItem("skyra-code.selection.v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.project === "string" && parsed.project) return parsed.project;
       }
-    });
-  const activeModel=modelChoice?.project===project&&modelChoice.session===session?modelChoice.choice:null;
-  const activeHistory=historyView?.project===project&&historyView.session===session?historyView:null;
-  function openTaskHistory(id:string,section:EvidenceSection='overview'){setHistoryView(old=>({id,project,session,section,ticket:(old?.ticket||0)+1}));setInspector(true);}
-  return (
-    <div className={`workbench ${inspector ? "" : "inspector-hidden"}`}>
-      <aside className="sidebar">
-        <a className="brand" href="#">
-          <span className="brand-symbol" aria-hidden="true">
-            &lt;/&gt;
-          </span>
-          <span>
-            skyra<span className="brand-product">CODE</span>
-          </span>
-        </a>
-        <button
-          className="new-chat"
-          disabled={!project || busy}
-          onClick={newChat}
-        >
-          ＋ New chat
-        </button>
-        <button
-          className="open-folder"
-          disabled={!ready || busy}
-          onClick={() => setOnboarding(true)}
-        >
-          ＋ Open project folder
-        </button>
-        <ProjectSwitcher
-          projects={projects}
-          project={project}
-          busy={busy}
-          select={setProject}
-          openFolder={()=>setOnboarding(true)}
-        />
-        <MessageSearch
-          key={`search-${project}`}
-          project={project}
-          name={
-            projects.find((row) => row.id === project)?.name ||
-            "Selected project"
-          }
-          busy={busy}
-          choose={(result) => {
-            setChatTitle({
-              project,
-              session: result.conversation_id,
-              title: result.title,
-            });
-            openMessage(result.conversation_id, result.message_id);
-          }}
-        />
-        <ChatSidebar
-          key={project}
-          project={project}
-          session={session}
-          busy={busy}
-          refreshKey={String(messages.at(-1)?.id || 0)}
-          resetKey={chatListReset}
-          select={setSession}
-          titleChanged={(title) => setChatTitle({ project, session, title })}
-        />
-        <div className="sidebar-bottom">
-          <button className="settings-button" onClick={() => setSettings(true)}>
-            ⚙ Settings
-          </button>
-          <small>
-            <span className="connection-dot" />
-            {ready ? "Connected locally" : "Connection required"}
-          </small>
-        </div>
-      </aside>
-      <main className="main">
-        <header className="topbar">
-          <span className="breadcrumb">
-            {data?.project.name || "Your workspace"}
-            <span>/</span>
-            {session
-              ? chatTitle.project === project && chatTitle.session === session
-                ? chatTitle.title
-                : "Chat"
-              : "Get started"}
-          </span>
-          <button
-            className="inspector-toggle"
-            aria-label="Inspector details"
-            aria-pressed={inspector}
-            onClick={() => setInspector(!inspector)}
-          >
-            ▥ Details
-          </button>
-        </header>
-        {preview && (
-          <div className="preview-banner">
-            Design preview · fixture data · no live model or project changes
-          </div>
-        )}
-        <div className="conversation-heading">
-          <h1>{session ? "Conversation" : "Your coding workspace"}</h1>
-          <span className="mode-badge">
-            {data?.project.mode === "full"
-              ? "Full access"
-              : data?.project.mode === "ask"
-                ? "Ask for approval"
-                : "Read only"}
-          </span>
-        </div>
-        {error && (
-          <div className="alert" role="alert">
-            {error}
-            {project&&data?.project.mode==='read_only'&&<button onClick={()=>{setSettingsSection('project');setSettings(true);}}>Project settings</button>}
-          </div>
-        )}
-        {notice && (
-          <div className="notice" role="status">
-            {notice}
-          </div>
-        )}
-        {!ready && !loading && (
-          <section className="empty">
-            <h2>Connect the native workbench</h2>
-            <p>
-              Open the Windows application and configure its private connection
-              to the coding service. Credentials stay in the native host.
-            </p>
-            <code>%LOCALAPPDATA%\SkyraTech\CodingAgent\connection.json</code>
-            <p>This app does not start a runner or grant filesystem access.</p>
-          </section>
-        )}
-        {loading && <p className="empty">Connecting to your workspace…</p>}
-        {ready && !session && !loading && (
-          <section className="empty">
-            <h2>
-              {projects.length
-                ? "Start a project session"
-                : "No registered projects yet"}
-            </h2>
-            <p>
-              {projects.length
-                ? "Choose New chat to start a conversation."
-                : "Choose Open project folder to start a chat."}
-            </p>
-          </section>
-        )}
-        {session && (
-          <>
-            {messageFocus?.session === session &&
-              messageFocus.project === project && (
-                <div className="search-context">
-                  <span>Viewing a search result</span>
-                  <button
-                    disabled={busy}
-                    onClick={() => void action(latestMessages)}
-                  >
-                    Back to latest
-                  </button>
-                </div>
-              )}
-            <ChatFiles key={'files:'+project+':'+session} project={project} chat={session}/>
-            <ConversationHistory
-              key={`${project}:${session}`}
-              session={session}
-              messages={messages}
-              focus={
-                messageFocus?.session === session &&
-                messageFocus.project === project
-                  ? messageFocus
-                  : undefined
+    } catch {}
+    return "";
+  });
+
+  const [currentDevSession, setCurrentDevSession] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem("skyra-code.selection.v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.session === "string" && parsed.session) return parsed.session;
+      }
+    } catch {}
+    return "";
+  });
+
+  const [sessionRev, setSessionRev] = useState(0);
+
+  const [linkedAttachmentPath, setLinkedAttachmentPath] = useState<string | null>(null);
+
+
+
+  // Shared workspace state across Sidebar Explorer and WorkspaceExplorer (SKYRA-C-10 Workstream B)
+
+  const [workspaceFiles, setWorkspaceFiles] = useState<Array<{ name: string; path: string }>>([
+
+    { name: "calculator.py", path: "calculator.py" },
+
+    { name: "main.py", path: "main.py" },
+
+    { name: "src/engine.py", path: "src/engine.py" },
+
+    { name: "src/server.ts", path: "src/server.ts" },
+
+  ]);
+
+
+
+  const [onboarding, setOnboarding] = useState(() => {
+
+    try {
+
+      return !!localStorage.getItem("skyra-code.workspace-intent.v1");
+
+    } catch {
+
+      return false;
+
+    }
+
+  });
+
+
+
+  const {
+
+    openRegisteredProject,
+
+    ready,
+    refreshReadiness,
+
+    error,
+    clearError,
+
+    notice,
+
+    projects,
+
+    project,
+
+    data,
+
+    session,
+
+    messages,
+
+    messageFocus,
+
+    openMessage,
+
+    more,
+
+    jobs,
+
+    task,
+
+    busy,
+
+    inspector,
+
+    preview,
+
+    current,
+
+    setProject,
+
+    setSession,
+
+    setConnection,
+
+    setInspector,
+
+    setTab,
+
+    action,
+
+    projectData,
+
+    loadMessages,
+
+    refreshTask,
+
+    retryChat,
+
+    pendingChat,
+
+    chatActivity,
+
+  } = useWorkbench();
+
+
+
+  const effectiveProjectId =
+    (currentDevProject && projects.some((p) => p.id === currentDevProject))
+      ? currentDevProject
+      : (project || (projects.length > 0 ? projects[0].id : (currentDevProject || "")));
+
+  const effectiveSessionId = currentDevSession || session || "";
+
+  useEffect(() => {
+    if (effectiveProjectId) {
+      try {
+        localStorage.setItem(
+          "skyra-code.selection.v1",
+          JSON.stringify({ project: effectiveProjectId, session: effectiveSessionId })
+        );
+      } catch {}
+    }
+  }, [effectiveProjectId, effectiveSessionId]);
+
+
+
+  // Sync workspace file tree from authoritative backend
+
+  useEffect(() => {
+
+    let active = true;
+
+    async function syncTree() {
+
+      if (!effectiveProjectId) return;
+
+      try {
+
+        const tree = (await api.get(
+
+          `/v1/projects/${encodeURIComponent(effectiveProjectId)}/workspace/tree?max_depth=6&max_entries=500`
+
+        )) as { entries?: Array<{ path: string; type: string }> };
+
+        if (active && tree && tree.entries) {
+
+          const filesOnly = tree.entries
+
+            .filter((e) => e.type === "file")
+
+            .map((e) => ({ name: e.path.split("/").pop() || e.path, path: e.path }));
+
+          if (filesOnly.length > 0) {
+
+            setWorkspaceFiles(filesOnly);
+
+            setActiveSourceFile((prev) => {
+
+              if (prev && filesOnly.some((f) => f.path === prev)) {
+
+                return prev;
+
               }
-              more={more}
-              busy={busy}
-              pendingMessage={pendingChat?.content}
-              retryPending={()=>void action(retryChat)}
-              working={chatActivity?.label||(chatSending?.project===project&&chatSending.session===session?'Preparing request…':undefined)}
-              older={() => action(() => loadMessages(session, true), {preserveFeedback:true})}
-              task={task}
-              project={project}
-              openTask={openTaskHistory}
-              inspect={() => {
-                setHistoryView(null);
-                setInspector(true);
-                setTab(task?.state === 'waiting_approval' ? 'approvals' : task?.state === 'waiting_review' ? 'changes' : 'overview');
+
+              return filesOnly[0]?.path || "";
+
+            });
+
+          }
+
+        }
+
+      } catch {
+
+        // Retain synthetic defaults if workspace is not yet registered
+
+      }
+
+    }
+
+    void syncTree();
+
+    return () => {
+
+      active = false;
+
+    };
+
+  }, [effectiveProjectId, sessionRev]);
+
+
+
+  // Keyboard shortcut Ctrl+B / Cmd+B for sidebar toggle
+
+  useEffect(() => {
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+
+        e.preventDefault();
+
+        setSidebarCollapsed((prev) => !prev);
+
+      }
+
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => window.removeEventListener("keydown", handleKeyDown);
+
+  }, []);
+
+
+
+  // Panel Resizer Drag Handlers
+
+  const startSidebarResize = (e: React.MouseEvent) => {
+
+    e.preventDefault();
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+
+      const newWidth = Math.max(180, Math.min(450, moveEvent.clientX));
+
+      setSidebarWidth(newWidth);
+
+    };
+
+    const onMouseUp = () => {
+
+      window.removeEventListener("mousemove", onMouseMove);
+
+      window.removeEventListener("mouseup", onMouseUp);
+
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+
+    window.addEventListener("mouseup", onMouseUp);
+
+  };
+
+
+
+  const startInspectorResize = (e: React.MouseEvent) => {
+
+    e.preventDefault();
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+
+      const newWidth = Math.max(260, Math.min(550, window.innerWidth - moveEvent.clientX));
+
+      setInspectorWidth(newWidth);
+
+    };
+
+    const onMouseUp = () => {
+
+      window.removeEventListener("mousemove", onMouseMove);
+
+      window.removeEventListener("mouseup", onMouseUp);
+
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+
+    window.addEventListener("mouseup", onMouseUp);
+
+  };
+
+
+
+  const startSplitResize = (e: React.MouseEvent) => {
+
+    e.preventDefault();
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+
+      const container = document.querySelector(".ide-split-view");
+
+      if (!container) return;
+
+      const rect = container.getBoundingClientRect();
+
+      const ratio = ((moveEvent.clientX - rect.left) / rect.width) * 100;
+
+      setEditorSplitRatio(Math.max(25, Math.min(75, ratio)));
+
+    };
+
+    const onMouseUp = () => {
+
+      window.removeEventListener("mousemove", onMouseMove);
+
+      window.removeEventListener("mouseup", onMouseUp);
+
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+
+    window.addEventListener("mouseup", onMouseUp);
+
+  };
+
+
+
+  const newChat = () =>
+
+    void action(async () => {
+
+      const p = project || currentDevProject;
+
+      const raw = (await transport.post(`/v1/projects/${encodeURIComponent(p)}/conversations`)) as {
+
+        conversation_id: string;
+
+      };
+
+      const id = raw.conversation_id;
+
+      await projectData(p);
+
+      if (current.current.project === p) {
+
+        setSession(id);
+
+        setCurrentDevSession(id);
+
+        setChatListReset((value) => value + 1);
+
+      }
+
+    });
+
+
+
+  const activeHistory = historyView?.project === project && historyView.session === session ? historyView : null;
+
+
+
+  function openTaskHistory(id: string, section: EvidenceSection = "overview") {
+
+    setHistoryView((old) => ({ id, project, session, section, ticket: (old?.ticket || 0) + 1 }));
+
+    setInspector(true);
+
+  }
+
+
+
+  const workbenchClasses = [
+
+    "workbench",
+
+    sidebarCollapsed ? "sidebar-hidden" : "",
+
+    inspector ? "" : "inspector-hidden",
+
+  ]
+
+    .filter(Boolean)
+
+    .join(" ");
+
+
+
+  const workbenchStyle: React.CSSProperties = {
+
+    "--sidebar-width": `${sidebarWidth}px`,
+
+    "--inspector-width": `${inspectorWidth}px`,
+
+  } as React.CSSProperties;
+
+
+
+  return (
+
+    <div className="app-root-container">
+
+      {/* Unified IDE Header */}
+
+      <header className="app-header-container">
+
+        <div className="brand-and-project-cluster">
+
+          <button
+
+            type="button"
+
+            className="sidebar-toggle-btn"
+
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+
+            aria-pressed={!sidebarCollapsed}
+
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+
+            title={sidebarCollapsed ? "Expand Sidebar (Ctrl+B)" : "Collapse Sidebar (Ctrl+B)"}
+
+          >
+
+            {sidebarCollapsed ? "⇥" : "⇤"}
+
+          </button>
+
+
+
+          <a
+
+            className="brand"
+
+            href="#"
+
+            onClick={(e) => {
+
+              e.preventDefault();
+
+              setMainTab("dashboard");
+
+            }}
+
+          >
+
+            <span className="brand-symbol" aria-hidden="true">
+
+              &lt;/&gt;
+
+            </span>
+
+            <span>
+
+              skyra<span className="brand-product">CODE</span>
+
+            </span>
+
+          </a>
+
+
+
+          {/* Streamlined Primary & Overflow Navigation (SKYRA-C-40) */}
+
+          <nav className="main-nav-tabs primary-modes-group" role="tablist" aria-label="Main Navigation">
+
+            <button
+
+              role="tab"
+
+              aria-selected={mainTab === "agent_chat"}
+
+              className={`nav-tab-btn ${mainTab === "agent_chat" ? "active" : ""}`}
+
+              onClick={() => {
+
+                setMainTab("agent_chat");
+
+                setMoreMenuOpen(false);
+
               }}
-            />
-            <section className="composer"
-              onDragOver={event=>{if(event.dataTransfer.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect=taskMode==='chat'&&!busy&&!pending&&draftReady?'copy':'none';}}}
-              onDrop={event=>{
-                if(!event.dataTransfer.types.includes('Files'))return;
-                event.preventDefault();const files=Array.from(event.dataTransfer.files),target=attachmentInput.current;
-                void action(async()=>{if(taskMode!=='chat'||!target||busy||pending||!draftReady)throw new Error('Files can be attached to an available chat.');await target.files(files);});
-              }}>
-              <div className="attachment-preview-host" ref={setAttachmentHost}/>
-              <label className="sr-only" htmlFor="goal">
-                Coding task
-              </label>
-              <textarea
-                id="goal"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onPaste={event=>{
-                  if(taskMode!=='chat'||!attachmentInput.current)return;
-                  const files=Array.from(event.clipboardData.files);
-                  if(files.length){event.preventDefault();const target=attachmentInput.current;void action(()=>target.files(files));return;}
-                  const text=event.clipboardData.getData('text/plain'),input=event.currentTarget;
-                  const combined=draft.slice(0,input.selectionStart)+text+draft.slice(input.selectionEnd);
-                  if(combined.length<=8000&&new TextEncoder().encode(combined).length<=12000)return;
-                  event.preventDefault();const snapshot=draft,p=project,s=session;
-                  void action(async()=>{await attachmentInput.current!.paste(combined);if(current.current.project===p&&current.current.session===s&&draftSnapshot.current===snapshot)setDraft('');});
-                }}
-                onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&!e.shiftKey&&(taskMode==='chat'||e.ctrlKey||e.metaKey)){const button=e.currentTarget.closest('.composer')?.querySelector<HTMLButtonElement>('button.submit-message:not(:disabled)');if(button){e.preventDefault();button.click();}}}}
-                disabled={busy&&(taskMode==='build'||!pendingChat&&chatActivity?.phase!=='generating') || !!pending || !draftReady}
-                readOnly={draftBlocked}
-                maxLength={8000}
-                placeholder={taskMode==='chat'?"Ask about your project or describe an idea…":"Describe what to build…"}
-              />
-              <div className="composer-toolbar">
-                {taskMode==='chat'&&!!session&&<AttachmentInput ref={attachmentInput} key={`attachments:${project}:${session}`} project={project} chat={session} previewHost={attachmentHost} disabled={busy||!!pending||!draftReady} changed={(ids,blocked)=>setAttached({project,session,ids,blocked})}/>}
-                <label className="composer-mode"><span className="sr-only">Task mode</span><select aria-label="Task mode" value={taskMode} disabled={busy||!!pending} onChange={e=>{const value=e.target.value==='build'?'build':'chat';setTaskMode(value);localStorage.setItem('skyra-code.task-mode.v1',value);}}><option value="chat">Chat</option><option value="build">Build · advanced</option></select></label>
-                <ModelPicker key={`model:${project}:${session}`} project={project} session={session} connections={eligible} bindings={data?.models||[]} connection={connection} approved={approvedModel?.project===project&&approvedModel.session===session?approvedModel.id:undefined} disabled={busy||!!pending}
-                  changed={(choice,explicit)=>{setModelChoice({project,session,choice});if(explicit)setConnection(choice?.connectionId||'');}} />
-                {chatActivity&&chatActivity.phase!=='inspecting'&&<button type="button" className="stop-response" aria-label="Stop response" disabled={busy} onClick={()=>void action(stopChat)}>■</button>}
-                <button
-                  className="primary submit-message"
-                  aria-label={busy||chatActivity?'Working…':pending?'Reconcile / retry same request':taskMode==='chat'?'Send message':'Start task'}
-                  title={pending?'Retry the same pending request':'Send message'}
-                  disabled={
-                    busy ||
-                    !!chatActivity ||
-                    pendingCorrupt ||
-                    (!pending && (draftBlocked || !draftReady)) ||
-                    (!draft.trim()&&!activeAttachments?.ids.length) ||
-                    (taskMode==='chat'&&(!activeAttachments||activeAttachments.blocked)) ||
-                    (!pending && !activeModel)
-                  }
-                  onClick={() => void action(async()=>{
-                    if(pending){await send();return;}
-                    if(!activeModel)throw new Error('Select a model first.');
-                    if(taskMode==='chat'){
-                      const p=project,id=session;
-                      setChatSending({project:p,session:id});
-                      try{
-                        const provider=activeModel.model?await prepareModel(p,activeModel.model):selected?.template.provider;
-                        if(!provider||!provider.startsWith('catalogue_'))throw new Error('Choose a catalogue model connected to your saved provider key.');
-                        if(current.current.project!==p||current.current.session!==id)return;
-                        await sendChat(provider,activeAttachments?.ids||[]);
-                      }finally{setChatSending(null);}
-                      return;
-                    }
-                    if(data?.project.mode==='read_only')throw new Error('This project is open, but coding execution is not configured yet. The current engine needs a supported test runtime before it can build or edit files. Review Project access in Settings.');
-                    if(activeModel.connectionId){
-                      if(activeModel.connectionId!==connection)throw new Error('Model access changed. Select the model again.');
-                      await send();return;
-                    }
-                    if(!activeModel.model)throw new Error('Model configuration unavailable. Open Settings.');
-                    const p=project,id=session;
-                    const alias=await prepareModel(p,activeModel.model);
-                    await projectData(p);
-                    if(current.current.project!==p||current.current.session!==id)return;
-                    setPreferredProvider(alias);setOwnerSetup(true);
-                  })}
-                >
-                  <span aria-hidden="true">↑</span>
-                </button>
-              </div>
-              <div className="draft-status">
-                {draftIssue ? (
-                  <p role="alert">{draftIssue}</p>
-                ) : draft.length > 0 && !pending ? (
-                  <small>Draft saved on this device</small>
-                ) : null}
-                {(draft.length > 0 || draftIssue) && !pending && (
-                  <div>
-                    <button disabled={busy} onClick={reloadDraft}>
-                      Load saved draft
-                    </button>
-                    <button disabled={busy} onClick={discardDraft}>
-                      Discard draft
-                    </button>
-                  </div>
-                )}
-              </div>
-              {selected && taskMode==='build' && (
-                <details className="composer-access">
-                  <summary>Approved access details</summary>
-                  <dl>
-                    <dt>Model</dt>
-                    <dd>
-                      {data?.models.find(
-                        (model) => model.binding === selected.template.provider,
-                      )?.model || "Model metadata unavailable"}
-                    </dd>
-                    <dt>Work mode</dt>
-                    <dd>
-                      {selected.template.mode === "feature"
-                        ? "Build"
-                        : selected.template.mode === "repair"
-                          ? "Repair"
-                          : selected.template.mode}
-                    </dd>
-                    <dt>Execution</dt>
-                    <dd>
-                      {data?.project.mode === "full"
-                        ? "Full access within approved scope"
-                        : data?.project.mode === "ask"
-                          ? "Ask for execution approval"
-                          : "Read only"}
-                    </dd>
-                    <dt>Changes</dt>
-                    <dd>
-                      {selected.template.auto_accept
-                        ? "Owner-approved automatic acceptance"
-                        : "Review proposed changes before testing"}
-                    </dd>
-                    <dt>Budget</dt>
-                    <dd>
-                      {selected.template.max_calls} calls per task ·{" "}
-                      {selected.remaining_calls} remaining
-                    </dd>
-                    <dt>Provider binding</dt>
-                    <dd>{selected.template.provider}</dd>
-                  </dl>
-                  <button
-                    disabled={busy || !!pending}
-                    onClick={() => setSettings(true)}
-                  >
-                    Manage project access
-                  </button>
-                </details>
-              )}
-              {pending && (
-                <p className="pending-note">
-                  A durable request is pending. Reconcile it before creating
-                  another intent. Request {pending.requestId}.
-                  <button
-                    disabled={busy}
-                    onClick={() => void action(withdrawPending)}
-                  >
-                    Withdraw unsent request / recover existing task
-                  </button>
-                </p>
-              )}
-            </section>
-            {taskMode==='build'&&<p className="composer-footnote">
-              Work runs in the approved workspace. Snapshot completion does not
-              promote source, commit or deploy.
-            </p>}
-          </>
-        )}
-      </main>
-      {inspector && (
-        <InspectorPane title={activeHistory?'Task details':'Task workspace'} close={()=>setInspector(false)}>
-          {activeHistory?<HistoricalTask key={`${project}:${session}:${activeHistory.id}:${activeHistory.ticket}`} initialSection={activeHistory.section} id={activeHistory.id} project={project} session={session} goal={jobs.find(job=>job.id===activeHistory.id)?.goal} back={()=>setHistoryView(null)}/>:<>
-          <div className="tabs" role="tablist" aria-label="Inspector">
-            {(["overview", "changes", "approvals"] as const).map((t) => (
+
+              title="Interactive AI-First Coding Assistant"
+
+            >
+
+              💬 Agent Chat
+
+            </button>
+
+            <button
+
+              role="tab"
+
+              aria-selected={mainTab === "split"}
+
+              className={`nav-tab-btn ${mainTab === "split" ? "active" : ""}`}
+
+              onClick={() => {
+
+                setMainTab("split");
+
+                setMoreMenuOpen(false);
+
+              }}
+
+              title="Side-by-side IDE: Source Code + Agent Chat"
+
+            >
+
+              💻 Split View (IDE)
+
+            </button>
+
+            <button
+
+              role="tab"
+
+              aria-selected={mainTab === "workspace"}
+
+              className={`nav-tab-btn ${mainTab === "workspace" ? "active" : ""}`}
+
+              onClick={() => {
+
+                setMainTab("workspace");
+
+                setMoreMenuOpen(false);
+
+              }}
+
+              title="Full Directory Tree, AST & Symbol Viewer"
+
+            >
+
+              📁 Workspace & Source
+
+            </button>
+
+
+
+            {/* Overflow Secondary Menu */}
+
+            <div className="nav-dropdown-wrapper">
+
               <button
-                role="tab"
-                aria-selected={tab === t}
-                key={t}
-                onClick={() => setTab(t)}
+
+                type="button"
+
+                className={`nav-more-trigger ${
+
+                  ["dashboard", "chat", "proposals", "tasks", "approvals", "deliveries", "workbench"].includes(mainTab)
+
+                    ? "active"
+
+                    : ""
+
+                }`}
+
+                aria-haspopup="true"
+
+                aria-expanded={moreMenuOpen}
+
+                onClick={() => setMoreMenuOpen(!moreMenuOpen)}
+
+                title="Access secondary views: Dashboard, Conversations, Proposals, Tasks, Deliveries, Workbench"
+
               >
-                {t[0].toUpperCase() + t.slice(1)}
-                {t === "approvals" && !!data?.approvals.length && (
-                  <span className="count">{data.approvals.length}</span>
-                )}
+
+                {mainTab === "dashboard"
+
+                  ? "••• Dashboard ▾"
+
+                  : mainTab === "chat"
+
+                    ? "••• Conversations ▾"
+
+                    : mainTab === "proposals"
+
+                      ? "••• Proposals ▾"
+
+                      : mainTab === "tasks"
+
+                        ? "••• Tasks ▾"
+
+                        : mainTab === "approvals"
+
+                          ? "••• Approvals ▾"
+
+                          : mainTab === "deliveries"
+
+                            ? "••• Deliveries ▾"
+
+                            : mainTab === "workbench"
+
+                              ? "••• Workbench ▾"
+
+                              : "••• More ▾"}
+
               </button>
-            ))}
-          </div>
-          {tab === "overview" && (
-            <>
-              <div className="section-caption">LATEST ENGINE SNAPSHOT</div>
-              {task ? (
-                <section className="task-card">
-                  <span className={`status status-${task.state}`}>
-                    {stateLabel(task)}
-                  </span>
-                  <h2>{task.phase.replaceAll("_", " ")}</h2>
-                  <small>
-                    Task {task.task_id.slice(0, 8)} · {task.origin}
-                  </small>
-                  <div
-                    className="task-observation"
-                    aria-label="Task progress observation"
-                  >
-                    {taskProgress(task).map((message) => (
-                      <p key={message}>{message}</p>
-                    ))}
-                  </div>
-                  <div className="metrics">
-                    <div>
-                      <strong>{task.calls}</strong>
-                      <span>call reservations</span>
-                    </div>
-                    <div>
-                      <strong>{task.steps}</strong>
-                      <span>engine steps</span>
-                    </div>
-                  </div>
-                  <RequestChanges key={task.task_id} task={task} recoveryOnly changed={async()=>{await refreshTask();await loadMessages(session);}}/>
-                  <div className="button-row">
-                    <button
-                      disabled={busy}
-                      onClick={() => void action(refreshTask)}
-                    >
-                      Refresh
-                    </button>
-                    <button
-                      disabled={
-                        busy ||
-                        ["completed", "failed", "cancelled"].includes(
-                          task.state,
-                        ) ||
-                        task.control === "cancel"
-                      }
-                      onClick={() =>
-                        void action(async () => {
-                          const id = session;
-                          const result = await commands.cancel(
-                            id,
-                            task.task_id,
-                          );
-                          if (current.current.session === id)
-                            showTask(result.task);
-                          await loadMessages(id);
-                        })
-                      }
-                    >
-                      Cancel task
-                    </button>
-                  </div>
+
+              {moreMenuOpen && (
+
+                <div className="nav-more-dropdown" role="menu">
+
                   <button
-                    disabled={busy}
-                    onClick={() =>
-                      void action(async () => {
-                        await commands.observe(session, task.task_id);
-                        await loadMessages(session);
-                      })
-                    }
+
+                    type="button"
+
+                    role="menuitem"
+
+                    className={`nav-more-item ${mainTab === "dashboard" ? "active" : ""}`}
+
+                    onClick={() => {
+
+                      setMainTab("dashboard");
+
+                      setMoreMenuOpen(false);
+
+                    }}
+
                   >
-                    Record status in history
+
+                    📊 Dashboard
+
                   </button>
-                  {task.state === "completed" && task.run_id && (
-                    <SourceDelivery
-                      key={task.task_id}
+
+                  <button
+
+                    type="button"
+
+                    role="menuitem"
+
+                    className={`nav-more-item ${mainTab === "chat" ? "active" : ""}`}
+
+                    onClick={() => {
+
+                      setMainTab("chat");
+
+                      setMoreMenuOpen(false);
+
+                    }}
+
+                  >
+
+                    💬 Conversations & Attachments
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    role="menuitem"
+
+                    className={`nav-more-item ${mainTab === "proposals" ? "active" : ""}`}
+
+                    onClick={() => {
+
+                      setMainTab("proposals");
+
+                      setInspector(true);
+
+                      setInspectorTab("proposals");
+
+                      setMoreMenuOpen(false);
+
+                    }}
+
+                  >
+
+                    📋 Proposals
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    role="menuitem"
+
+                    className={`nav-more-item ${mainTab === "tasks" ? "active" : ""}`}
+
+                    onClick={() => {
+
+                      setMainTab("tasks");
+
+                      setInspector(true);
+
+                      setInspectorTab("tasks");
+
+                      setMoreMenuOpen(false);
+
+                    }}
+
+                  >
+
+                    ⚡ Tasks
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    role="menuitem"
+
+                    className={`nav-more-item ${mainTab === "approvals" ? "active" : ""}`}
+
+                    onClick={() => {
+
+                      setMainTab("approvals");
+
+                      setInspector(true);
+
+                      setInspectorTab("approvals");
+
+                      setMoreMenuOpen(false);
+
+                    }}
+
+                  >
+
+                    ✓ Approvals
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    role="menuitem"
+
+                    className={`nav-more-item ${mainTab === "deliveries" ? "active" : ""}`}
+
+                    onClick={() => {
+
+                      setMainTab("deliveries");
+
+                      setInspector(true);
+
+                      setInspectorTab("deliveries");
+
+                      setMoreMenuOpen(false);
+
+                    }}
+
+                  >
+
+                    🚀 Deliveries
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    role="menuitem"
+
+                    className={`nav-more-item ${mainTab === "workbench" ? "active" : ""}`}
+
+                    onClick={() => {
+
+                      setMainTab("workbench");
+
+                      setMoreMenuOpen(false);
+
+                    }}
+
+                  >
+
+                    🛠 Workbench
+
+                  </button>
+
+                </div>
+
+              )}
+
+            </div>
+
+          </nav>
+
+        </div>
+
+
+
+        <div className="header-right-cluster" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+
+          <button
+
+            type="button"
+
+            className="inspector-toggle"
+
+            aria-label="Toggle inspector details panel"
+
+            aria-pressed={inspector}
+
+            onClick={() => setInspector(!inspector)}
+
+            title="Toggle Right Inspector details panel"
+
+          >
+
+            {inspector ? "▥ Inspector (Open)" : "▥ Inspector"}
+
+          </button>
+
+          <AuthSessionBar
+            onSessionChange={async () => {
+              setSessionRev((r) => r + 1);
+              clearError();
+              await refreshReadiness();
+              if (effectiveProjectId) {
+                try {
+                  await projectData(effectiveProjectId);
+                } catch {}
+              }
+            }}
+          />
+
+          <ThemeControl />
+
+        </div>
+
+      </header>
+
+
+
+      {/* Unified 3-Column IDE Layout with Resizable Panels */}
+
+      <div className={workbenchClasses} style={workbenchStyle}>
+
+        {/* Left Column: Sidebar */}
+
+        {!sidebarCollapsed && (
+
+          <aside className="sidebar">
+
+            <div className="sidebar-project-header">
+
+              <ProjectSwitcher
+
+                projects={projects}
+
+                project={effectiveProjectId}
+
+                busy={busy}
+
+                select={(pid) => {
+
+                  setCurrentDevProject(pid);
+
+                  setCurrentDevSession("");
+
+                  setProject(pid);
+
+                  setSession("");
+
+                }}
+
+                openFolder={() => setOnboarding(true)}
+
+              />
+
+            </div>
+
+
+
+            <div className="sidebar-mode-tabs" role="tablist" aria-label="Sidebar Mode">
+
+              <button
+
+                type="button"
+
+                role="tab"
+
+                aria-selected={sidebarTab === "explorer"}
+
+                className={`sidebar-tab-btn ${sidebarTab === "explorer" ? "active" : ""}`}
+
+                onClick={() => setSidebarTab("explorer")}
+
+              >
+
+                📁 Explorer
+
+              </button>
+
+              <button
+
+                type="button"
+
+                role="tab"
+
+                aria-selected={sidebarTab === "chats"}
+
+                className={`sidebar-tab-btn ${sidebarTab === "chats" ? "active" : ""}`}
+
+                onClick={() => setSidebarTab("chats")}
+
+              >
+
+                💬 Chats
+
+              </button>
+
+            </div>
+
+
+
+            {sidebarTab === "explorer" ? (
+
+              <div className="sidebar-explorer-view">
+
+                <span className="sidebar-section-caption">WORKSPACE SOURCE ({workspaceFiles.length})</span>
+
+                <div className="sidebar-file-list">
+
+                  {workspaceFiles.map((item) => (
+
+                    <button
+
+                      key={item.path}
+
+                      type="button"
+
+                      className={`sidebar-file-item ${activeSourceFile === item.path ? "active" : ""}`}
+
+                      onClick={() => {
+
+                        setActiveSourceFile(item.path);
+
+                        if (mainTab !== "split" && mainTab !== "workspace") {
+
+                          setMainTab("split");
+
+                        }
+
+                      }}
+
+                    >
+
+                      <span className="file-icon">📄</span>
+
+                      <span className="file-name">{item.name}</span>
+
+                    </button>
+
+                  ))}
+
+                </div>
+
+                <div style={{ marginTop: "16px" }}>
+
+                  <button
+
+                    type="button"
+
+                    className="open-folder"
+
+                    onClick={() => setMainTab("workspace")}
+
+                    style={{ width: "100%", fontSize: "11px" }}
+
+                  >
+
+                    Full File Tree & Symbols →
+
+                  </button>
+
+                </div>
+
+              </div>
+
+            ) : (
+
+              <div className="sidebar-chats-view">
+
+                <button
+
+                  className="new-chat"
+
+                  disabled={!effectiveProjectId || busy}
+
+                  onClick={newChat}
+
+                >
+
+                  ＋ New chat
+
+                </button>
+
+                <button
+
+                  className="open-folder"
+
+                  disabled={!ready || busy}
+
+                  onClick={() => setOnboarding(true)}
+
+                >
+
+                  ＋ Open project folder
+
+                </button>
+
+                <MessageSearch
+
+                  key={`search-${effectiveProjectId}`}
+
+                  project={effectiveProjectId}
+
+                  name={
+
+                    projects.find((row) => row.id === effectiveProjectId)?.name ||
+
+                    "Selected project"
+
+                  }
+
+                  busy={busy}
+
+                  choose={(result) => {
+
+                    openMessage(result.conversation_id, result.message_id);
+
+                  }}
+
+                />
+
+                <ChatSidebar
+
+                  key={`chatsidebar-${sessionRev}-${effectiveProjectId}`}
+
+                  project={effectiveProjectId}
+
+                  session={effectiveSessionId}
+
+                  busy={busy}
+
+                  refreshKey={String(messages.at(-1)?.id || 0)}
+
+                  resetKey={chatListReset}
+
+                  select={(cid) => {
+
+                    setSession(cid);
+
+                    setCurrentDevSession(cid);
+
+                  }}
+
+                  titleChanged={() => {}}
+
+                />
+
+              </div>
+
+            )}
+
+
+
+            <div className="sidebar-bottom">
+
+              <button className="settings-button" onClick={() => setSettings(true)}>
+
+                ⚙ Settings
+
+              </button>
+
+              <small>
+
+                <span className="connection-dot" />
+
+                {ready ? "Connected locally" : "Connection required"}
+
+              </small>
+
+            </div>
+
+          </aside>
+
+        )}
+
+
+
+        {/* Resizer Handle: Sidebar <-> Main */}
+
+        {!sidebarCollapsed && (
+
+          <div
+
+            className="resizer-handle sidebar-resizer"
+
+            onMouseDown={startSidebarResize}
+
+            onDoubleClick={() => setSidebarWidth(240)}
+
+            title="Drag to resize sidebar (double-click to reset)"
+
+          />
+
+        )}
+
+
+
+        {/* Center Column: Main Canvas */}
+
+        <main className="main">
+
+          <header className="topbar">
+
+            <span className="breadcrumb">
+
+              {projects.find((p) => p.id === effectiveProjectId)?.name || data?.project.name || effectiveProjectId}
+
+              <span>/</span>
+
+              {mainTab === "agent_chat" || mainTab === "chat"
+
+                ? "Chat"
+
+                : activeSourceFile
+
+                  ? activeSourceFile
+
+                  : effectiveSessionId
+
+                    ? "Chat"
+
+                    : "Workspace"}
+
+            </span>
+
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+
+              {mainTab === "split" && (
+
+                <button
+
+                  type="button"
+
+                  className="back-to-chat-btn"
+
+                  onClick={() => setMainTab("agent_chat")}
+
+                  title="Return to primary AI Chat view"
+
+                >
+
+                  💬 Back to AI Chat
+
+                </button>
+
+              )}
+
+              <span className="mode-badge">
+
+                {data?.project.mode === "full"
+
+                  ? "Full access"
+
+                  : data?.project.mode === "ask"
+
+                    ? "Ask for approval"
+
+                    : "Read only"}
+
+              </span>
+
+            </div>
+
+          </header>
+
+
+
+          <div className="canvas-content-surface">
+
+            {mainTab === "dashboard" && (
+
+              <ProjectDashboard
+
+                key={`dashboard-${sessionRev}-${effectiveProjectId}`}
+
+                currentProjectId={effectiveProjectId}
+
+                sessionRev={sessionRev}
+
+                onSelectProject={(pid) => {
+
+                  setCurrentDevProject(pid);
+
+                  setCurrentDevSession("");
+
+                  setProject(pid);
+
+                  setSession("");
+
+                }}
+
+                onNavigateTab={(tab) => {
+
+                  if (tab === "proposals" || tab === "tasks" || tab === "approvals" || tab === "deliveries") {
+
+                    setInspector(true);
+
+                    setInspectorTab(tab as any);
+
+                  }
+
+                  setMainTab(tab as any);
+
+                }}
+
+              />
+
+            )}
+
+
+
+            {mainTab === "split" && (
+
+              <div
+
+                className="ide-split-view"
+
+                style={{ "--editor-split-width": `${editorSplitRatio}%` } as React.CSSProperties}
+
+              >
+
+                <div
+
+                  className="ide-split-pane ide-editor-pane"
+
+                  style={{ flex: `0 0 ${editorSplitRatio}%`, width: `${editorSplitRatio}%` }}
+
+                >
+
+                  <WorkspaceExplorer
+
+                    key={`workspace-split-${sessionRev}-${effectiveProjectId}`}
+
+                    projectId={effectiveProjectId}
+
+                    activeFilePath={activeSourceFile}
+
+                    targetLine={activeSourceLine}
+
+                    onFileSelect={(f) => setActiveSourceFile(f)}
+
+                    onLinkAttachment={(path) => {
+
+                      setLinkedAttachmentPath(path);
+
+                      setMainTab("chat");
+
+                    }}
+
+                  />
+
+                </div>
+
+                <div
+
+                  className="resizer-handle split-resizer"
+
+                  onMouseDown={startSplitResize}
+
+                  onDoubleClick={() => setEditorSplitRatio(50)}
+
+                  title="Drag to adjust split ratio (double-click to reset 50/50)"
+
+                />
+
+                <div
+
+                  className="ide-split-pane ide-chat-pane"
+
+                  style={{ flex: `1 1 0`, minWidth: "250px" }}
+
+                >
+
+                  <AgentChatView
+
+                    key={`agent-chat-split-${sessionRev}-${effectiveProjectId}`}
+
+                    projectId={effectiveProjectId}
+
+                    conversationId={effectiveSessionId}
+
+                    onOpenModelSettings={() => {
+
+                      setSettingsSection("models");
+
+                      setSettings(true);
+
+                    }}
+
+                    onSelectConversation={(cid) => {
+
+                      setCurrentDevSession(cid);
+
+                      setSession(cid);
+
+                    }}
+
+                    onOpenSource={(path) => {
+
+                      setActiveSourceFile(path);
+
+                    }}
+
+                    onNavigateTab={(t) => {
+
+                      if (t === "proposals" || t === "tasks" || t === "approvals" || t === "deliveries") {
+
+                        setInspector(true);
+
+                        setInspectorTab(t as any);
+
+                      }
+
+                      setMainTab(t as any);
+
+                    }}
+
+                    onNewChat={newChat}
+
+                    onTurnComplete={() => setChatListReset((v) => v + 1)}
+
+                    isOnline={ready}
+
+                    onReconnect={refreshReadiness}
+
+                  />
+
+                </div>
+
+              </div>
+
+            )}
+
+
+
+            {mainTab === "workspace" && (
+
+              <WorkspaceExplorer
+
+                key={`workspace-${sessionRev}-${effectiveProjectId}`}
+
+                projectId={effectiveProjectId}
+
+                activeFilePath={activeSourceFile}
+
+                targetLine={activeSourceLine}
+
+                onFileSelect={(f) => setActiveSourceFile(f)}
+
+                onLinkAttachment={(path) => {
+
+                  setLinkedAttachmentPath(path);
+
+                  setMainTab("chat");
+
+                }}
+
+              />
+
+            )}
+
+
+
+            {mainTab === "agent_chat" && (
+
+              <AgentChatView
+
+                key={`agent-chat-${sessionRev}-${effectiveProjectId}`}
+
+                projectId={effectiveProjectId}
+
+                conversationId={effectiveSessionId}
+
+                onOpenModelSettings={() => {
+
+                  setSettingsSection("models");
+
+                  setSettings(true);
+
+                }}
+
+                onSelectConversation={(cid) => {
+
+                  setCurrentDevSession(cid);
+
+                  setSession(cid);
+
+                }}
+
+                onOpenSource={(path) => {
+
+                  setActiveSourceFile(path);
+
+                  setMainTab("split");
+
+                }}
+
+                onNavigateTab={(t) => {
+
+                  if (t === "proposals" || t === "tasks" || t === "approvals" || t === "deliveries") {
+
+                    setInspector(true);
+
+                    setInspectorTab(t as any);
+
+                  }
+
+                  setMainTab(t as any);
+
+                }}
+
+                onOpenIde={() => setMainTab("split")}
+
+                onNewChat={newChat}
+
+                onTurnComplete={() => setChatListReset((v) => v + 1)}
+
+                isOnline={ready}
+
+                onReconnect={refreshReadiness}
+
+              />
+
+            )}
+
+
+
+            {mainTab === "chat" && (
+
+              <ConversationContext
+
+                key={`chat-${sessionRev}-${effectiveProjectId}`}
+
+                projectId={effectiveProjectId}
+
+                activeConversationId={effectiveSessionId}
+
+                onSelectConversation={(cid) => {
+
+                  setCurrentDevSession(cid);
+
+                  setSession(cid);
+
+                }}
+
+                externalLinkPath={linkedAttachmentPath}
+
+                onClearLinkPath={() => setLinkedAttachmentPath(null)}
+
+              />
+
+            )}
+
+
+
+            {mainTab === "proposals" && (
+
+              <ProposalViewer
+
+                key={`proposals-${sessionRev}-${effectiveProjectId}`}
+
+                conversationId={effectiveSessionId}
+
+                projectId={effectiveProjectId}
+
+              />
+
+            )}
+
+
+
+            {mainTab === "tasks" && (
+
+              <TaskConsole
+
+                key={`tasks-${sessionRev}-${effectiveProjectId}`}
+
+                projectId={effectiveProjectId}
+
+              />
+
+            )}
+
+
+
+            {mainTab === "approvals" && (
+
+              <ApprovalConsole
+
+                key={`approvals-${sessionRev}-${effectiveProjectId}`}
+
+                projectId={effectiveProjectId}
+
+              />
+
+            )}
+
+
+
+            {mainTab === "deliveries" && (
+
+              <DeliveryStatusView
+
+                key={`deliveries-${sessionRev}-${effectiveProjectId}`}
+
+                projectId={effectiveProjectId}
+
+              />
+
+            )}
+
+
+
+            {mainTab === "workbench" && (
+
+              <div className="legacy-workbench-container">
+
+                {preview && (
+
+                  <div className="preview-banner">
+
+                    Design preview · fixture data · no live model or project changes
+
+                  </div>
+
+                )}
+
+                <div className="conversation-heading">
+
+                  <h1>{session ? "Conversation" : "Your coding workspace"}</h1>
+
+                </div>
+
+                {error && (
+
+                  <div className="alert" role="alert">
+
+                    {error}
+
+                  </div>
+
+                )}
+
+                {notice && (
+
+                  <div className="notice" role="status">
+
+                    {notice}
+
+                  </div>
+
+                )}
+
+                {session ? (
+
+                  <>
+
+                    <Suspense fallback={null}>
+
+                      <ChatFiles key={"files:" + effectiveProjectId + ":" + session} project={effectiveProjectId} chat={session} />
+
+                    </Suspense>
+
+                    <ConversationHistory
+
+                      key={`${effectiveProjectId}:${session}`}
+
+                      session={session}
+
+                      messages={messages}
+
+                      focus={messageFocus?.session === session && messageFocus.project === project ? messageFocus : undefined}
+
+                      more={more}
+
+                      busy={busy}
+
+                      pendingMessage={pendingChat?.content}
+
+                      retryPending={() => void action(retryChat)}
+
+                      working={chatActivity?.label}
+
+                      older={() => action(() => loadMessages(session, true), { preserveFeedback: true })}
+
                       task={task}
-                      changed={refreshTask}
+
+                      project={effectiveProjectId}
+
+                      openTask={openTaskHistory}
+
+                      inspect={() => {
+
+                        setHistoryView(null);
+
+                        setInspector(true);
+
+                        setTab(task?.state === "waiting_approval" ? "approvals" : task?.state === "waiting_review" ? "changes" : "overview");
+
+                      }}
+
+                    />
+
+                  </>
+
+                ) : (
+
+                  <section className="empty">
+
+                    <h2>Select a session or start a new chat</h2>
+
+                    <p>Use the sidebar to pick a conversation or use Agent Chat for interactive reasoning.</p>
+
+                  </section>
+
+                )}
+
+              </div>
+
+            )}
+
+          </div>
+
+        </main>
+
+
+
+        {/* Resizer Handle: Main <-> Inspector */}
+
+        {inspector && (
+
+          <div
+
+            className="resizer-handle inspector-resizer"
+
+            onMouseDown={startInspectorResize}
+
+            onDoubleClick={() => setInspectorWidth(340)}
+
+            title="Drag to resize inspector (double-click to reset)"
+
+          />
+
+        )}
+
+
+
+        {/* Right Column: Inspector Details Panel */}
+
+        {inspector && (
+
+          <InspectorPane
+
+            title={
+
+              inspectorTab === "proposals"
+
+                ? "Code Proposals & Diffs"
+
+                : inspectorTab === "approvals"
+
+                ? "Human Approval Console"
+
+                : inspectorTab === "tasks"
+
+                ? "Task Queue & Worker Leases"
+
+                : inspectorTab === "deliveries"
+
+                ? "Deliveries & Recovery Journal"
+
+                : activeHistory
+
+                ? "Task details"
+
+                : "Task Workspace"
+
+            }
+
+            close={() => setInspector(false)}
+
+          >
+
+            {activeHistory ? (
+
+              <HistoricalTask
+
+                key={`${project}:${session}:${activeHistory.id}:${activeHistory.ticket}`}
+
+                initialSection={activeHistory.section}
+
+                id={activeHistory.id}
+
+                project={project}
+
+                session={session}
+
+                goal={jobs.find((job) => job.id === activeHistory.id)?.goal}
+
+                back={() => setHistoryView(null)}
+
+              />
+
+            ) : (
+
+              <>
+
+                <div className="tabs" role="tablist" aria-label="Inspector Tabs">
+
+                  <button
+
+                    type="button"
+
+                    role="tab"
+
+                    aria-selected={inspectorTab === "proposals"}
+
+                    className={`inspector-tab-btn ${inspectorTab === "proposals" ? "active" : ""}`}
+
+                    onClick={() => setInspectorTab("proposals")}
+
+                  >
+
+                    Proposals
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    role="tab"
+
+                    aria-selected={inspectorTab === "approvals"}
+
+                    className={`inspector-tab-btn ${inspectorTab === "approvals" ? "active" : ""}`}
+
+                    onClick={() => setInspectorTab("approvals")}
+
+                  >
+
+                    Approvals
+
+                    {!!data?.approvals.length && <span className="count">{data.approvals.length}</span>}
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    role="tab"
+
+                    aria-selected={inspectorTab === "tasks"}
+
+                    className={`inspector-tab-btn ${inspectorTab === "tasks" ? "active" : ""}`}
+
+                    onClick={() => setInspectorTab("tasks")}
+
+                  >
+
+                    Tasks
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    role="tab"
+
+                    aria-selected={inspectorTab === "deliveries"}
+
+                    className={`inspector-tab-btn ${inspectorTab === "deliveries" ? "active" : ""}`}
+
+                    onClick={() => setInspectorTab("deliveries")}
+
+                  >
+
+                    Deliveries
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    role="tab"
+
+                    aria-selected={inspectorTab === "overview"}
+
+                    className={`inspector-tab-btn ${inspectorTab === "overview" ? "active" : ""}`}
+
+                    onClick={() => setInspectorTab("overview")}
+
+                  >
+
+                    Overview
+
+                  </button>
+
+                </div>
+
+
+
+                <div className="inspector-tab-content">
+
+                  {inspectorTab === "proposals" && (
+
+                    <ProposalViewer
+
+                      key={`inspector-proposals-${sessionRev}`}
+
+                      conversationId={effectiveSessionId}
+
+                      projectId={effectiveProjectId}
+
+                    />
+
+                  )}
+
+                  {inspectorTab === "approvals" && (
+
+                    <ApprovalConsole
+
+                      key={`inspector-approvals-${sessionRev}`}
+
+                      projectId={effectiveProjectId}
+
+                    />
+
+                  )}
+
+                  {inspectorTab === "tasks" && (
+
+                    <TaskConsole
+
+                      key={`inspector-tasks-${sessionRev}`}
+
+                      projectId={effectiveProjectId}
+
+                    />
+
+                  )}
+
+                  {inspectorTab === "deliveries" && (
+
+                    <DeliveryStatusView
+
+                      key={`inspector-deliveries-${sessionRev}`}
+
+                      projectId={effectiveProjectId}
+
+                    />
+
+                  )}
+
+                  {inspectorTab === "overview" && (
+
+                    <div className="inspector-overview-panel">
+
+                      {task ? (
+
+                        <section className="task-card">
+
+                          <span className={`status status-${task.state}`}>{stateLabel(task)}</span>
+
+                          <h2>{task.phase.replaceAll("_", " ")}</h2>
+
+                          <small>
+
+                            Task {task.task_id.slice(0, 8)} · {task.origin}
+
+                          </small>
+
+                          <div className="task-observation" aria-label="Task progress observation">
+
+                            {taskProgress(task).map((m) => (
+
+                              <p key={m}>{m}</p>
+
+                            ))}
+
+                          </div>
+
+                          <div className="metrics">
+
+                            <div>
+
+                              <strong>{task.calls}</strong>
+
+                              <span>call reservations</span>
+
+                            </div>
+
+                            <div>
+
+                              <strong>{task.steps}</strong>
+
+                              <span>engine steps</span>
+
+                            </div>
+
+                          </div>
+
+                          <RequestChanges
+
+                            key={task.task_id}
+
+                            task={task}
+
+                            recoveryOnly
+
+                            changed={async () => {
+
+                              await refreshTask();
+
+                              await loadMessages(session);
+
+                            }}
+
+                          />
+
+                        </section>
+
+                      ) : (
+
+                        <div className="quiet-card">
+
+                          <p>No active engine task</p>
+
+                          <small>Submit a goal or execute an agent conversation.</small>
+
+                        </div>
+
+                      )}
+
+                    </div>
+
+                  )}
+
+                </div>
+
+
+
+                <footer className="inspector-footer">
+
+                  LOCAL WORKSPACE<span>Native secrets · scoped execution</span>
+
+                </footer>
+
+              </>
+
+            )}
+
+          </InspectorPane>
+
+        )}
+
+
+
+        {/* Bottom Status Bar */}
+
+        <footer className="statusbar">
+
+          <span className="statusbar-left">
+
+            <i className="connection-dot-inline" />
+
+            <ConnectionStatus configured={ready} />
+
+            <span className="separator">/</span>
+
+            <span className="statusbar-project-label">
+
+              Project: {projects.find((p) => p.id === effectiveProjectId)?.name || data?.project.name || effectiveProjectId}
+
+            </span>
+
+            {activeSourceFile && mainTab !== "agent_chat" && mainTab !== "chat" && (
+
+              <>
+
+                <span className="separator">/</span>
+
+                <span className="statusbar-file-label">📄 {activeSourceFile}</span>
+
+              </>
+
+            )}
+
+          </span>
+
+          <span className="statusbar-right">
+
+            <span className="statusbar-agent-state">{task ? stateLabel(task) : "Ready when you are"}</span>
+
+            <span className="separator">/</span>
+
+            <span>Skyra Tech (Schema v11)</span>
+
+          </span>
+
+        </footer>
+
+      </div>
+
+
+
+      {/* Modals & Dialogs */}
+
+      {settings && (
+
+        <Settings
+
+          initialSection={settingsSection}
+
+          close={() => {
+
+            setSettings(false);
+
+            setSettingsSection("appearance");
+
+          }}
+
+          appearance={<ThemeControl />}
+
+          providers={
+
+            <>
+
+              <ProviderCatalogue />
+
+              <CredentialStatus />
+
+            </>
+
+          }
+
+          models={
+            <CloudModelSettings
+              projectId={effectiveProjectId || project}
+              onConfigChanged={() => {
+                setSessionRev((prev) => prev + 1);
+                if (project) void projectData(project);
+              }}
+              legacyCatalogueSlot={
+                <>
+                  <ModelBrowser runtimeModels={data?.models} />
+                  {project && (
+                    <ModelBindingSetup
+                      key={project}
+                      project={project}
+                      changed={() => projectData(project)}
+                      reviewAccess={(alias) => {
+                        setPreferredProvider(alias);
+                        setSettings(false);
+                        setOwnerSetup(true);
+                      }}
                     />
                   )}
-                  {task.state === "waiting_review" && (
-                    <button
-                      className="primary"
-                      onClick={() => setTab("changes")}
-                    >
-                      Review proposed changes →
-                    </button>
-                  )}
-                </section>
-              ) : (
-                <div className="quiet-card">
-                  <p>No task selected</p>
-                  <small>
-                    Submit a goal or select a task from this session.
-                  </small>
-                </div>
-              )}
-              <div className="section-caption">APPROVED CONTEXT</div>
-              {selected ? (
-                <section className="context-card">
-                  <dl>
-                    <dt>Workspace</dt>
-                    <dd>{selected.template.resource}</dd>
-                    <dt>Provider binding</dt>
-                    <dd>{selected.template.provider}</dd>
-                    <dt>Protected tests</dt>
-                    <dd>{selected.template.profile}</dd>
-                    <dt>Proposal review</dt>
-                    <dd>
-                      {selected.template.auto_accept
-                        ? "Owner-enabled automatic"
-                        : "Owner review required"}
-                    </dd>
-                    <dt>Reservation</dt>
-                    <dd>
-                      {selected.template.max_calls} calls / task ·{" "}
-                      {selected.remaining_calls} remaining
-                    </dd>
-                  </dl>
-                  {selected.template.skills.map((s) => (
-                    <span className="skill" key={s}>
-                      {s}
-                    </span>
-                  ))}
-                </section>
-              ) : (
-                <p className="muted">
-                  Select an approved connection to see its scope.
-                </p>
-              )}
-              <div className="section-caption">
-                SELECTED FILES{" "}
-                <span>{selected?.template.files.length || 0}</span>
-              </div>
-              <div className="file-list">
-                {selected?.template.files.map((path) => (
-                  <div key={path}>
-                    <span>⌑</span>
-                    <code>{path}</code>
-                  </div>
-                ))}
-              </div>
-              <div className="section-caption">SESSION TASKS</div>
-              <div className="task-list">
-                {jobs.map((j) => (
-                  <button
-                    key={j.id}
-                    onClick={() => openTaskHistory(j.id)}
-                  >
-                    <span className="task-list-dot" />
-                    <span>
-                      {j.goal}
-                      <small>
-                        {j.state} · {j.calls} calls
-                      </small>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {tab === "changes" &&
-            (task?.proposal_id ? (
-              <Review key={`${task.task_id}:${task.proposal_id}:${task.state}:${task.phase}`} task={task} changed={async()=>{await refreshTask();await loadMessages(session);}} />
-            ) : (
-              <div className="quiet-card">
-                <p>No proposal yet</p>
-                <small>Generated changes will appear here for review.</small>
-              </div>
-            ))}
-          {tab === "approvals" && (
+                </>
+              }
+            />
+          }
+
+          project={
+
             <>
-              <p className="approval-note">
-                Project-wide pending actions. Inspect each exact action before
-                approving; approval does not widen project policy.
-              </p>
-              {data?.approvals.length ? (
-                data.approvals.map((a) => (
-                  <Approval key={a.id} approval={a} changed={refreshTask} />
-                ))
-              ) : (
-                <div className="quiet-card">
-                  <p>No pending action approvals</p>
-                </div>
-              )}
+
+              <h3>Project & execution</h3>
+
+              <p className="muted">Prepare source, verify tools and approve access for the selected project.</p>
+
+              <WorkspaceLocation project={project} />
+
+              <button
+
+                className="open-folder"
+
+                disabled={!ready || !project || busy}
+
+                onClick={() => {
+
+                  setSettings(false);
+
+                  setRuntimeSetup(true);
+
+                }}
+
+              >
+
+                Activate runtime and tests
+
+              </button>
+
+              <button
+
+                className="open-folder"
+
+                disabled={!ready || !project || busy}
+
+                onClick={() => {
+
+                  setSettings(false);
+
+                  setSourceSetup(true);
+
+                }}
+
+              >
+
+                Prepare source and tests
+
+              </button>
+
+              <button
+
+                className="open-folder"
+
+                disabled={!ready || !project || busy}
+
+                onClick={() => {
+
+                  setSettings(false);
+
+                  setPreferredProvider(undefined);
+
+                  setOwnerSetup(true);
+
+                }}
+
+              >
+
+                Configure coding access
+
+              </button>
+
             </>
-          )}
-          <footer className="inspector-footer">
-            LOCAL WORKSPACE<span>Native secrets · scoped execution</span>
-          </footer>
-          </>}
-        </InspectorPane>
+
+          }
+
+        />
+
       )}
-      <footer className="statusbar">
-        <span>
-          <i />
-          <ConnectionStatus configured={ready}/>
-          <span className="separator">/</span>
-          {data?.project.name || "No project selected"}
-        </span>
-        <span>
-          {task ? stateLabel(task) : "Ready when you are"}
-          <span className="separator">/</span>Skyra Tech
-        </span>
-      </footer>
-      {settings && (
-        <Settings initialSection={settingsSection} close={() => {setSettings(false);setSettingsSection('appearance');}}
-          appearance={<ThemeControl/>}
-          providers={<><ProviderCatalogue/><CredentialStatus/></>}
-          models={<><ModelBrowser runtimeModels={data?.models}/>{project&&<ModelBindingSetup key={project} project={project} changed={()=>projectData(project)} reviewAccess={alias=>{setPreferredProvider(alias);setSettings(false);setOwnerSetup(true);}}/>}</>}
-          project={<>
-          <h3>Project & execution</h3>
-          <p className="muted">
-            Prepare source, verify tools and approve access for the selected
-            project.
-          </p>
-          <WorkspaceLocation project={project} />
-          <button
-            className="open-folder"
-            disabled={!ready || !project || busy}
-            onClick={() => {
-              setSettings(false);
-              setRuntimeSetup(true);
-            }}
-          >
-            Activate runtime and tests
-          </button>
-          <button
-            className="open-folder"
-            disabled={!ready || !project || busy}
-            onClick={() => {
-              setSettings(false);
-              setSourceSetup(true);
-            }}
-          >
-            Prepare source and tests
-          </button>
-          <button
-            className="open-folder"
-            disabled={!ready || !project || busy}
-            onClick={() => {
-              setSettings(false);
-              setPreferredProvider(undefined);
-              setOwnerSetup(true);
-            }}
-          >
-            Configure coding access
-          </button>
-        </>}/>
-      )}
+
+
+
       {onboarding && (
-        <WorkspaceOnboarding
-          close={() => setOnboarding(false)}
-          registered={openRegisteredProject}
-        />
+
+        <WorkspaceOnboarding close={() => setOnboarding(false)} registered={openRegisteredProject} />
+
       )}
+
+
+
       {ownerSetup && (
+
         <OwnerSetup
+
           initialProvider={preferredProvider}
+
           project={project}
+
           close={() => setOwnerSetup(false)}
+
           approved={async (id) => {
+
             await projectData(project);
+
             setConnection(id);
-            setApprovedModel({project,session,id});
+
           }}
+
         />
+
       )}
-      {sourceSetup && (
-        <SourceSetup project={project} close={() => setSourceSetup(false)} />
-      )}
+
+
+
+      {sourceSetup && <SourceSetup project={project} close={() => setSourceSetup(false)} />}
+
+
+
       {runtimeSetup && (
+
         <RuntimeSetup
+
           project={project}
+
           close={() => setRuntimeSetup(false)}
+
           activated={async () => {
+
             await projectData(project);
+
           }}
+
         />
+
       )}
+
     </div>
+
   );
+
 }
+

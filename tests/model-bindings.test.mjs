@@ -34,3 +34,13 @@ test('binding responses reject malformed field types without exposing unvalidate
     await assert.rejects(()=>new ModelBindingClient({post:async()=>({...row,...change})}).create('project',input));
   }
 });
+
+test('Auto is optional and bound to the requested project', async () => {
+  const auto = 'catalogue_auto_' + 'a'.repeat(64);
+  const response = {schema_version:1,project_id:'project',bindings:[row]};
+  const client = data => new ModelBindingClient({get:async()=>data});
+  assert.equal((await client(response).options('project')).autoProvider, undefined);
+  assert.equal((await client({...response,auto_provider:auto}).options('project')).autoProvider, auto);
+  await assert.rejects(() => client({...response,auto_provider:'catalogue_auto_invalid'}).options('project'));
+  await assert.rejects(() => client({...response,project_id:'another',auto_provider:auto}).options('project'));
+});

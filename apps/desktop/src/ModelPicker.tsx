@@ -5,7 +5,7 @@ import {ModelBindingClient,type ModelBinding} from '../../../packages/client/src
 import {useModelVisibility} from './modelVisibilityStore';
 import {transport} from './transport';
 
-export type ModelChoice={value:string;code:string;label:string;provider:string;connectionId?:string;model?:Model};
+export type ModelChoice={value:string;code:string;label:string;provider:string;connectionId?:string;model?:Model;autoProvider?:string};
 export function modelLabel(code:string){
   const names:Record<string,string>={'openai/gpt-oss-120b':'GPT-OSS 120B','openai/gpt-oss-20b':'GPT-OSS 20B','gemini-3.5-flash-lite':'Gemini 3.5 Flash-Lite',
     'nvidia/nemotron-3-ultra-550b-a55b':'Nemotron 3 Ultra 550B','nvidia/nemotron-3-super-120b-a12b':'Nemotron 3 Super 120B',
@@ -21,12 +21,13 @@ export default function ModelPicker({project,session,connections,bindings,connec
 }){
   const [models,setModels]=useState<Model[]>([]),[loaded,setLoaded]=useState(false),[open,setOpen]=useState(false);
   const [modelBindings,setModelBindings]=useState<ModelBinding[]>([]),[catalogueError,setCatalogueError]=useState(false);
+  const [autoProvider,setAutoProvider]=useState<string>();
   const visibility=useModelVisibility();
   const key=`skyra.code.model-preference.v1.${project}.${session}`;
   const [value,setValue]=useState<string|null>(()=>{try{return localStorage.getItem(key);}catch{return null;}});
   const trigger=useRef<HTMLButtonElement>(null),root=useRef<HTMLDivElement>(null),menu=useRef<HTMLDivElement>(null);
   const id=useId(),notify=useRef(changed);notify.current=changed;
-  useEffect(()=>{let active=true;void Promise.all([new ModelClient(transport).list(),new ModelBindingClient(transport).list(project).catch(()=>[])]).then(([rows,registered])=>{if(active){setModels(rows);setModelBindings(registered);}}).catch(()=>{if(active)setCatalogueError(true);}).finally(()=>{if(active)setLoaded(true);});return()=>{active=false;};},[project]);
+  useEffect(()=>{let active=true;void Promise.all([new ModelClient(transport).list(),new ModelBindingClient(transport).options(project).catch(()=>undefined)]).then(([rows,registered])=>{if(active){setModels(rows);setModelBindings(registered?.bindings||[]);setAutoProvider(registered?.autoProvider);}}).catch(()=>{if(active)setCatalogueError(true);}).finally(()=>{if(active)setLoaded(true);});return()=>{active=false;};},[project]);
   const choices:ModelChoice[]=!loaded||catalogueError||visibility.error?[]:connections.flatMap(c=>{
     const code=bindings.find(b=>b.binding===c.template.provider)?.model||c.template.provider;
     const registered=modelBindings.find(b=>b.runtime_provider===c.template.provider);
@@ -37,9 +38,10 @@ export default function ModelPicker({project,session,connections,bindings,connec
     return [{value:c.id,code,label:modelLabel(code),provider:model?.provider_name||'Project model',connectionId:c.id,model}];
   });
   if(!catalogueError&&!visibility.error)for(const model of ranked(models,'probe'))if(visibility.shown(model.model_id)&&!choices.some(c=>c.model?.model_id===model.model_id))choices.push({value:'catalogue:'+model.model_id,code:model.model_code,label:modelLabel(model.model_code),provider:model.provider_name,model});
-  const effective=value===null?(choices.find(c=>c.value===connection)||choices.find(c=>c.model&&observedProbeMs(c.model)!==null))?.value||'':value;
+  if(loaded&&autoProvider)choices.unshift({value:'auto',code:'Auto',label:'Auto',provider:'Approved project models',autoProvider});
+  const effective=value===null||(value==='auto'&&!autoProvider)?(choices.find(c=>c.autoProvider)||choices.find(c=>c.value===connection)||choices.find(c=>c.model&&observedProbeMs(c.model)!==null))?.value||'':value;
   const selected=choices.find(c=>c.value===effective)||null;
-  const signature=JSON.stringify(choices.map(c=>[c.value,c.code,c.connectionId]));
+  const signature=JSON.stringify(choices.map(c=>[c.value,c.code,c.connectionId,c.autoProvider]));
   useEffect(()=>{if(loaded&&value===null&&selected){setValue(selected.value);try{localStorage.setItem(key,selected.value);}catch{/* Layout preference only. */}}},[loaded,value,effective]);
   useEffect(()=>{if(approved){setValue(approved);try{localStorage.setItem(key,approved);}catch{/* Non-authoritative preference. */}}},[approved]);
   useEffect(()=>{notify.current(selected,false);},[effective,signature]);

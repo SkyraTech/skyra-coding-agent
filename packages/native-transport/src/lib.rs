@@ -68,10 +68,30 @@ pub fn allowed(method: &str, path: &str) -> bool {
         ["", "v1", "projects", p, "chats", s] => id(p) && id(s),
         ["", "v1", "model-turns", t] => id(t),
         ["", "v1", "model-turns", t, "dispatch"] => id(t),
+        ["", "v1", "conversations", s, "goals"] => id(s),
+        ["", "v1", "conversations", s, "goals", g, "requests", r] => id(s) && id(g) && id(r),
+        ["", "v1", "conversations", s, "goal-runs", r] => id(s) && id(r),
+        ["", "v1", "conversations", s, "goal-runs", r, "followup" | "outcome"] => id(s) && id(r),
+        ["", "v1", "conversations", s, "goal-runs", r, "failure-policy" | "verification-policy", "review"] => {
+            id(s) && id(r)
+        }
+        ["", "v1", "conversations", s, "goal-runs", r, "followup" | "outcome" | "failure-policy" | "verification-policy", "requests", i] => {
+            id(s) && id(r) && id(i)
+        }
         ["", "v1", "conversations", s, "attachments", a] => id(s) && id(a),
         ["", "v1", "conversations", s, "attachments", a, "content"] => id(s) && id(a),
         ["", "v1", "conversations", s, "documents", j]
         | ["", "v1", "conversations", s, "documents", j, "artifacts" | "content"] => id(s) && id(j),
+        ["", "v1", "conversations", s, "changes", p] => id(s) && id(p),
+        ["", "v1", "conversations", s, "changes", p, "requests", r] => id(s) && id(p) && id(r),
+        ["", "v1", "conversations", s, "changes", p, "delivery"] => id(s) && id(p),
+        ["", "v1", "conversations", s, "changes", p, "delivery", "requests", r] => {
+            id(s) && id(p) && id(r)
+        }
+        ["", "v1", "conversations", s, "changes", p, "delivery", "recovery"] => id(s) && id(p),
+        ["", "v1", "conversations", s, "changes", p, "delivery", "recovery", "requests", r] => {
+            id(s) && id(p) && id(r)
+        }
         ["", "v1", "coding-tasks", t, "source-delivery" | "revision"] => id(t),
         ["", "v1", "coding-tasks" | "build-jobs" | "repair-proposals" | "approvals" | "coding-runs", t] => {
             id(t)
@@ -190,10 +210,29 @@ pub fn allowed(method: &str, path: &str) -> bool {
             id(s)
         }
         ["", "v1", "model-turns", t, "start" | "stop"] => id(t),
+        ["", "v1", "conversations", s, "goals", g, "review" | "confirm" | "withdraw"] => {
+            id(s) && id(g)
+        }
+        ["", "v1", "conversations", s, "goal-runs", r, "control"] => id(s) && id(r),
+        ["", "v1", "conversations", s, "goal-runs", r, "failure-policy" | "verification-policy", "revoke"] => {
+            id(s) && id(r)
+        }
+        ["", "v1", "conversations", s, "goal-runs", r, "followup" | "outcome" | "failure-policy" | "verification-policy", "confirm" | "withdraw"] => {
+            id(s) && id(r)
+        }
         ["", "v1", "conversations", s, "attachments"] => id(s),
         ["", "v1", "conversations", s, "attachments", "cleanup-preview" | "cleanup"] => id(s),
         ["", "v1", "conversations", s, "attachments", a, "chunks" | "remove"] => id(s) && id(a),
         ["", "v1", "conversations", s, "documents", j, "stop"] => id(s) && id(j),
+        ["", "v1", "conversations", s, "changes", p, "confirm" | "withdraw" | "control" | "approve-step"] => {
+            id(s) && id(p)
+        }
+        ["", "v1", "conversations", s, "changes", p, "delivery", "confirm" | "withdraw" | "cancel" | "approve"] => {
+            id(s) && id(p)
+        }
+        ["", "v1", "conversations", s, "changes", p, "delivery", "recovery", "confirm" | "withdraw"] => {
+            id(s) && id(p)
+        }
         ["", "v1", "conversations", s, "coding-commands" | "coding-command-request" | "coding-command-withdraw"] => {
             id(s)
         }
@@ -219,7 +258,10 @@ fn dispatch_policy(method: &str, path: &str) -> (Method, bool) {
         method == "POST"
             && !path.ends_with("/chat-catalog")
             && !path.ends_with("/message-search")
-            && !path.ends_with("/response-status"),
+            && !path.ends_with("/response-status")
+            && !(path.starts_with("/v1/conversations/")
+                && path.contains("/goals/")
+                && path.ends_with("/review")),
     )
 }
 
@@ -431,6 +473,119 @@ impl Bridge {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn goal_routes_are_narrow_and_only_review_is_read_only_post() {
+        let checks = "/v1/conversations/chat/goal-runs/run/verification-policy";
+        assert!(super::allowed("GET", &format!("{checks}/review")));
+        assert!(super::allowed("GET", &format!("{checks}/requests/intent")));
+        for action in ["confirm", "withdraw", "revoke"] {
+            let path = format!("{checks}/{action}");
+            assert!(super::allowed("POST", &path));
+            assert!(super::dispatch_policy("POST", &path).1);
+        }
+        assert!(!super::allowed("POST", &format!("{checks}/execute")));
+        assert!(!super::allowed("POST", &format!("{checks}/review")));
+        let policy = "/v1/conversations/chat/goal-runs/run/failure-policy";
+        assert!(super::allowed("GET", &format!("{policy}/review")));
+        assert!(super::allowed("GET", &format!("{policy}/requests/intent")));
+        for action in ["confirm", "withdraw", "revoke"] {
+            let path = format!("{policy}/{action}");
+            assert!(super::allowed("POST", &path));
+            assert!(super::dispatch_policy("POST", &path).1);
+        }
+        assert!(!super::allowed("POST", &format!("{policy}/review")));
+        assert!(!super::allowed("POST", &format!("{policy}/execute")));
+        let outcome = "/v1/conversations/chat/goal-runs/run/outcome";
+        assert!(super::allowed("GET", outcome));
+        assert!(super::allowed("GET", &format!("{outcome}/requests/intent")));
+        for action in ["confirm", "withdraw"] {
+            let path = format!("{outcome}/{action}");
+            assert!(super::allowed("POST", &path));
+            assert!(super::dispatch_policy("POST", &path).1);
+        }
+        assert!(!super::allowed("POST", outcome));
+        assert!(!super::allowed("POST", &format!("{outcome}/force")));
+        let followup = "/v1/conversations/chat/goal-runs/run/followup";
+        assert!(super::allowed("GET", followup));
+        assert!(super::allowed(
+            "GET",
+            &format!("{followup}/requests/intent")
+        ));
+        for action in ["confirm", "withdraw"] {
+            let path = format!("{followup}/{action}");
+            assert!(super::allowed("POST", &path));
+            assert!(super::dispatch_policy("POST", &path).1);
+        }
+        assert!(!super::allowed("POST", &format!("{followup}/force")));
+        let base = "/v1/conversations/chat/goals/goal";
+        assert!(super::allowed("GET", "/v1/conversations/chat/goals"));
+        assert!(super::allowed("GET", &format!("{base}/requests/intent")));
+        for action in ["review", "confirm", "withdraw"] {
+            let path = format!("{base}/{action}");
+            assert!(super::allowed("POST", &path));
+            assert_eq!(super::dispatch_policy("POST", &path).1, action != "review");
+        }
+        assert!(super::allowed(
+            "GET",
+            "/v1/conversations/chat/goal-runs/run"
+        ));
+        assert!(super::allowed(
+            "POST",
+            "/v1/conversations/chat/goal-runs/run/control"
+        ));
+        for path in [
+            "/v1/conversations/chat/goal-runs/run/execute",
+            "/v1/conversations/chat/goals/goal/force",
+            "/v1/conversations/chat/goals?force=1",
+        ] {
+            assert!(!super::allowed("POST", path));
+        }
+    }
+    #[test]
+    fn proposal_verification_routes_are_narrow_and_mutations_uncertain() {
+        let base = "/v1/conversations/chat/changes/proposal";
+        assert!(allowed("GET", &format!("{base}/delivery")));
+        assert!(allowed("GET", &format!("{base}/delivery/requests/request")));
+        for action in ["confirm", "withdraw", "cancel", "approve"] {
+            let path = format!("{base}/delivery/{action}");
+            assert!(allowed("POST", &path));
+            assert!(dispatch_policy("POST", &path).1);
+        }
+        assert!(!allowed("POST", &format!("{base}/delivery/execute")));
+        assert!(allowed("GET", &format!("{base}/delivery/recovery")));
+        assert!(allowed(
+            "GET",
+            &format!("{base}/delivery/recovery/requests/request")
+        ));
+        for action in ["confirm", "withdraw"] {
+            let path = format!("{base}/delivery/recovery/{action}");
+            assert!(allowed("POST", &path));
+            assert!(dispatch_policy("POST", &path).1);
+        }
+        assert!(!allowed(
+            "POST",
+            &format!("{base}/delivery/recovery/replay")
+        ));
+        assert!(allowed("GET", base));
+        assert!(allowed("GET", &format!("{base}/requests/request")));
+        for action in ["confirm", "withdraw", "control", "approve-step"] {
+            let path = format!("{base}/{action}");
+            assert!(allowed("POST", &path));
+            assert!(dispatch_policy("POST", &path).1);
+            assert!(!allowed("GET", &path));
+        }
+        for suffix in [
+            "/apply",
+            "/execute",
+            "/source",
+            "/confirm/extra",
+            "/requests/../other",
+        ] {
+            assert!(!allowed("POST", &format!("{base}{suffix}")));
+            assert!(!allowed("GET", &format!("{base}{suffix}")));
+        }
+        assert!(!allowed("DELETE", base));
+    }
     use super::*;
     #[test]
     fn fixed_service_routes_only() {

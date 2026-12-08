@@ -95,6 +95,7 @@ class SourceSetupTests(unittest.TestCase):
 
     def test_schema_17_upgrade_preserves_folder_catalogue(self):
         with closing(Core(self.database)) as core:
+            core.db.execute('DROP TABLE IF EXISTS chat_attachments')
             core.db.execute('DROP TABLE IF EXISTS coding_source_activations')
             core.db.execute('DROP TABLE coding_source_preparations')
             core.db.execute('DROP TABLE IF EXISTS coding_chat_requests')

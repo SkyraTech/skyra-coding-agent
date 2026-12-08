@@ -1153,3 +1153,183 @@ Final verification 2026-11-04: 169 service tests run, 168 passed and one Postgre
 User confirmed a goal-driven family of coding, research, reviewing, testing, management and project-document agents under Jarvis orchestration. Updated existing numbered documents and ARCHITECTURE.md with one shared runtime, role/tool/policy boundaries, a bounded evidence-based loop, staged trust, background recovery, supervised three-project dogfooding and commercial gates. No new repository/table/service scaffolds, runtime code, provider calls or source dependencies were created for this planning task.
 
 Current next work: goal/acceptance/state contracts through the existing normal-chat path, then scoped ordinary-chat file changes and build/test/review/repair. Current four-call read-only investigation and legacy coding proposal path are not a completed autonomous coding agent. Document execution-state reliability work is retained, but does not replace the main coding-loop priority. Plan status must not be counted as completed implementation.
+
+
+## Proposed plan foundation - 2026-11-04
+
+Implemented action=plan in ordinary project investigation chat. Model input cannot assign owner/goal/message identity, approval or passed acceptance. Host-generated links use the current canonical turn and original user message. Plans persist as existing investigation results; later same-turn model calls receive agent_goal with the original proposal. One proposal per turn; all criteria remain unverified. No file mutation or command execution is enabled. Compact history says Plan proposed and distinguishes proposal from authorization/verification.
+
+This is the first Phase A slice, not a complete autonomous loop. Cross-turn goal continuation/revision, acceptance execution/evidence, general file changes and test/repair remain pending. No live provider calls, migration, sibling edits, staging, commits or pushes. Existing .gitignore cleanup is preserved.
+
+
+Goal-plan verification 2026-11-04: 175 service tests run, 174 passed and one opt-in PostgreSQL skip; 107 client tests passed; 29 browser cases passed. Frontend type/build passed. Plan details now render steps, unverified criteria, assumptions and questions rather than raw JSON. Final fixed-field AST scan retains 51 warnings, zero errors/parse errors; Python scan retains 15 LOW findings/206 secret candidates, zero scan errors. Findings remain for review. SDK/service wheel payloads match 37/41 source files. No live provider calls or arbitrary file writes.
+
+
+Final boundary verification 2026-11-05: 176 service tests run, 175 passed and one opt-in PostgreSQL skip; 38 focused tests passed, including Unicode aggregate plan limits and bounded final-answer notice. Corrected SDK/service wheels match all 37/41 source payload files. Final frontend projection test passed after replacing dynamic field lookups with fixed fields; AST warnings remain at 51 with zero errors/parse errors. Plan detail screenshot reviewed: plain steps and unverified checks, no raw JSON or setup dialog. No live-provider or native PDF execution.
+
+
+Windows goal-plan release verified 2026-11-05: offline optimized build passed, PE GUI subsystem 2 and current frontend asset references embedded. SHA-256 2caa17688b4d8efce4398c63bd526174bd8bef3925d81a83d1ecae43b95f5ddb. No interactive client-project run or live-provider call; no staging/commit/push.
+
+
+## Continuation and read-only code proposals - 2026-11-05
+
+Added bounded saved-plan catalogue to captured project context and action=goal for exact same-chat recall. Both plan and original request hashes are checked; new proposals retain continued_from provenance without modifying earlier records. Original request excerpts and catalogue coverage are explicitly bounded. Offline tests cover history omission, restart, other-chat/actor denial, changed plan/request, incomplete source turns and discovery limits.
+
+Added code_proposal.py and normal-chat action=change: observed exact source -> hash/unique-match verification -> canonical unapplied/untested replacement preview. Reuses shared LocalFiles; no file creation/deletion/writes, process calls, approval bypass or new persistence. Desktop shows Before and Proposed replacement, with truthful status and no placeholder Apply button. Existing .gitignore/earlier changes preserved; no sibling source edits, provider calls, staging/commits/pushes.
+
+
+Continuation/proposal verification checkpoint 2026-11-05: 108 client tests and 31 browser cases passed; screenshots for recalled plans and before/replacement previews reviewed. Integrated plan/read/propose/answer uses four calls and preserves both status notices within 16000 characters. Final historical parsing reuses the strict shared JSON parser and rejects malformed shape, duplicate keys, excessive nesting and oversized records without breaking discovery. Full service regression and final focused parser checks are recorded separately in ignored .runtime reports. Security findings remain for review; no provider calls, actual source application or native PDF execution.
+
+
+Final continuation/change verification 2026-11-05: full regression 194 run, 193 passed and one PostgreSQL opt-in skip; final strict-parser/goal/change/project group 31 passed (overlapping scope); 108 client and 31 browser cases passed. SDK/service wheels match 37/42 source payload files; installed document-worker SDK matches its wheel. Python scan retains 15 LOW findings/206 candidates and zero scan errors; JS scan retains 51 warnings and zero errors/parse errors. Windows offline release passed, current asset references embedded, PE GUI subsystem 2, SHA-256 2512a28ef464c23832c62ef13cf0500a65fa4f762a68a4d53a7423718d199a3c. No live calls, actual source application, native PDF rerun or interactive client-project acceptance; nothing staged/committed/pushed.
+
+
+## 2026-11-05 — Owner-reviewed snapshot verification
+
+The development phase connects ordinary-chat proposals to owner-approved snapshot verification. Real synthetic native tests exercise a failing baseline followed by a passing patched snapshot while the original project remains unchanged. No live model calls were made. The old schema-17 migration test fixture was corrected to remove its later chat_attachments table before simulating an upgrade; production migrations were not changed. No staging, commits, pushes or sibling repository edits are part of this phase.
+
+
+### 2026-11-05 verification results
+
+Final Python regression: 240 run, 239 passed, one opt-in PostgreSQL skip; unchanged native PDF conversion test excluded. Client contracts/presentation: 114 passed. Browser chat/history/document-output/proposal-verification fixtures: 37 passed, no flakes; light and dark screenshots inspected. Native transport tests: 13 passed; Rust formatting and warnings-denied Clippy passed. Python wheels built offline and all payload bytes matched source (service 46, file skills 37); installed document-reader and MCP file-skill copies matched the 37 source payload files. No live model calls. Static review remains open: Python 15 LOW findings and 206 secret candidates; JavaScript 51 warnings, zero errors/parse errors. These scans do not cover dependency advisories or penetration testing. The security scanner returns a nonzero review-required status; it is not a clean security verdict.
+
+
+Windows release compilation completed successfully (offline, locked, custom-protocol). PE subsystem 2 confirms a GUI executable; current HTML assets and the lazy verification module names were verified inside the executable. The native application was not opened against user projects in this phase. Detailed hashes are retained in ignored local runtime evidence.
+
+
+## 2026-11-05 — Bounded failure feedback and correction proposals
+
+Failure diagnostics are now available to the read-only verification tool and inline chat review. Synthetic protected-test failure at answer 43 leads to a new proposal for 42 using an exact same-turn source read. The failed snapshot stays unchanged, original source remains 41, and only one verification assignment exists. All model decisions in this test are scripted; no provider calls or AI-quality benchmark claims.
+
+
+### Failure-feedback verification — 2026-11-05
+
+Python regression: 247 run, 246 passed, one opt-in PostgreSQL skip. The unchanged native PDF conversion test remains excluded. Client tests: 117 passed. Browser acceptance: 38 passed, no flakes; light/dark diagnostic screenshots visually reviewed. TypeScript typecheck and production frontend build passed. The correction journey uses four scripted model calls under the existing 24 KB context cap; no live provider calls, automatic retries or original-source changes. Offline wheel payloads match source (service 47, file skills 37). Static scans remain review-required: 15 LOW Python findings, 206 secret candidates and 51 JavaScript warnings; zero scan/JS parse errors. No new dependencies, migrations, mutation routes or sibling repository changes.
+
+
+Failure-feedback Windows release rebuilt successfully offline with the locked custom-protocol profile. PE GUI subsystem and current HTML/lazy-verification assets were verified in the executable. Native app was not opened against user projects. Hashes and bounded verification results are retained in ignored runtime evidence.
+
+
+## 2026-11-05 — Independently verified revision snapshots
+
+A real synthetic journey now verifies failed answer 43, proposes 42 against original 41, explicitly approves a fresh private revision, then records baseline failure and post-change success. Original source stays 41; the registered failed snapshot stays 43; the new copy contains 42. Restart reconstructs the private workspace from durable metadata. No live model calls, source promotion, registration mutation, staging, commits or pushes are part of this phase.
+
+
+### Revised verification results — 2026-11-05
+
+Python regression: 253 run, 252 passed, one opt-in PostgreSQL skip; unchanged native PDF conversion excluded. Client tests: 118 passed. Browser acceptance: 39 passed, no flakes, plus one targeted screenshot run after adding visual evidence. Light/dark revised-consent screenshots reviewed. TypeScript typecheck/production build passed. Offline wheel payload bytes matched source (service 48, file skills 37). Static scans remain review-required: 15 LOW Python findings, 206 secret candidates, 51 JavaScript warnings, zero scan/JS errors. No live model calls or client-project source was used. Native tests prove preserved failed/original files, passing independently approved correction, real worker/service reconstruction, stale/unknown snapshot rejection, admission recovery and cancellation. Windows release packaging is recorded separately once finished.
+
+
+Revision-snapshot Windows release rebuilt successfully offline with the locked custom-protocol profile. PE GUI subsystem and current HTML/lazy-verification assets were verified in the executable. Native app was not opened against user projects. Detailed source, wheel and executable hashes remain in ignored local runtime evidence.
+
+
+## 2026-11-05 — Reviewed project-file delivery
+
+Real synthetic tests deliver answer 42 from both registered and private revision snapshots, preserving protected tests and the earlier failed snapshot. Confirmation alone never writes source. The existing background worker queue performs the journalled write. A simulated crash after the file write but before evidence admission leaves original backup/journal intact; task recovery requires reconciliation and does not replay. No client projects or live provider calls were used. No staging, commits, pushes or deployment.
+
+
+### Confirmed source-baseline continuation
+
+After a successful chat-scoped source delivery, the next owner-approved task may derive a private baseline from that canonical delivery task's tested input hashes. The registered resource, file selection, protected tests and original snapshots remain unchanged. All selected project files must match the confirmed delivery; unrelated edits and uncertain/pending delivery receipts are rejected. The new approval records baseline_delivery_task_id and the baseline digest. Private manifest/baseline checks, native test approval and separate delivery approval still apply. This enables repeated supervised tasks without silently rebinding registrations or overwriting old snapshots.
+
+
+### Final source-delivery phase verification — 2026-11-05
+
+Python regression: 268 run, 267 passed, one opt-in PostgreSQL skip; unchanged native PDF conversion excluded. Client tests: 122 passed. Browser chat/history/document/verification/delivery acceptance: 44 passed, no flakes. Native transport: 13 passed; Rust formatting and warnings-denied Clippy passed. TypeScript typecheck and production frontend build passed; light/dark delivery screenshots inspected. Windows release rebuilt offline and its GUI subsystem/current HTML and lazy workflow assets verified. Native application was not opened against client projects. Offline wheel payloads matched source (service 49, file skills 37). Static scans remain review-required: 15 LOW Python findings, 206 secret candidates, 51 JavaScript warnings, no scanner/JS parse errors. No live provider calls. Synthetic native tests cover delivery, lost/atomic admission, post-write interruption without replay, private revisions and repeated supervised tasks using confirmed delivered baselines. No staging, commits, pushes, publication or deployment. Detailed source/wheel/executable hashes and results are retained in ignored local runtime evidence.
+
+
+## 2026-11-05 — Verified source-effect recovery
+
+Native synthetic tests recover both a write that completed before evidence persistence failed and an interruption before any source write. Another test verifies a terminal failed writer whose source effect completed. Recovery records metadata only, retains original failed/interrupted state/evidence and prevents generic retry from replaying the source effect. A confirmed tested-source recovery supports the next privately verified task. Baseline recovery is not a completed delivery; model completion guards enforce that distinction. No client files or live provider calls used.
+
+
+### Recovery continuation and privacy verification
+
+Confirmed baseline-version observations may also seed the next private baseline when every selected file matches the observed baseline. This does not turn that source attempt into completed delivery. The new approval binds baseline_delivery_task_id and baseline_recovery_id; the task remains failed/interrupted and no source write is replayed. Native coverage includes a later-generation baseline recovery followed by another independently tested and approved delivery.
+
+Chat recovery and approval entries now use safe summaries instead of raw technical-record fallbacks, including malformed records. A browser fuzz case found that the prior technical disclosure still contained an unexpected private field; the fallback was removed rather than weakening that privacy assertion. Historical proposal text no longer carries a static not-applied claim beside later confirmed delivery. Browser suites run sequentially on the fixed test port. The project-open test helper waits for its dialog to close before filling the composer; a timed-out send scenario passed independently and is included in the final isolated suite.
+
+
+### Final recovery regression results — 2026-11-05
+
+Python: 279 run, 278 passed, one opt-in PostgreSQL skip; unchanged native PDF conversion excluded. Client: 128 passed. Final isolated browser suite: 50 passed, no retries/flakes. Native transport: 13 passed; Rust formatting and warnings-denied Clippy passed. TypeScript typecheck/production frontend build passed, with workflow controls lazy-loaded; final light/dark views inspected. Offline Python wheel payloads match source (service 50, file skills 37); application environments were not modified. Static scans remain review-required: 15 LOW Python findings, 206 secret candidates, 51 JavaScript warnings, zero scanner/JS parse errors. No live provider calls or client-project data used. Recovery tests include two observed source versions, immutable attempt history, failed-writer recognition, no replay, metadata rollback, current-file drift, privacy projections and subsequent supervised tasks after recovered baseline observations. Final Windows build details are recorded separately when packaging finishes.
+
+
+Final recovery/privacy Windows release rebuilt successfully offline with the locked custom-protocol profile. PE GUI subsystem and current HTML/lazy workflow assets were verified in the executable. Native application was not opened against user/client projects. Source, wheel, test and executable evidence remains in ignored local runtime records.
+
+
+### Goal manager implementation (2026-11-05)
+Implemented the bounded investigation foundation and authenticated host endpoints. Synthetic tests exercise the real canonical chat runtime and background dispatcher, including the full twelve-call boundary, owner controls, uncertain dispatch, scope changes and proposal-review stop. Browser coverage now includes automated instruction alignment and private metadata suppression. The broader autonomous coding manager is not complete; the desktop has no goal start/control panel yet. No live provider calls, dependency installation, staging, commits, pushes or deployment were authorized/performed in this phase. Verification evidence is maintained in ignored `.runtime/goal-manager-*` outputs; final results are recorded after checks finish.
+
+
+### Goal manager verification checkpoint (2026-11-05)
+Final regression: 255 Python tests run, 242 passed and 13 PostgreSQL opt-in tests skipped; zero failures/errors. After the final instruction-fingerprint guard, all 27 focused goal/API/scheduler tests passed. All 129 client tests and 176 browser tests passed; final browser run had no retries/flaky/unexpected results. The first wider run exposed an outdated version-16 migration fixture, corrected by removing the later attachments table from that synthetic fixture. Native PDF conversion was attempted separately and reports `renderer_conversion_timeout`; it is excluded from the final regression and remains open.
+
+Offline wheels match every current package payload byte (52 service files, 37 File Skills files). Windows GUI release compiled; PE subsystem 2 and current HTML asset names were verified in the executable. Native application was not launched. Security scanners retain 15 low Python findings, 206 secret candidates and 51 JavaScript warnings (0 errors/parse errors), requiring review; dependency/adversarial/penetration assessment is not claimed. No live provider calls, application-environment dependency changes, staging, commits, pushes or deployment. Evidence: ignored `.runtime/goal-manager-phase-20261105.json`, final regression/browser/focused logs and artifact checks. Goal desktop controls and the complete coding/review/testing goal loop remain pending.
+
+
+### Desktop goal phase implementation (2026-11-05)
+Connected the bounded manager to the desktop with inline owner controls and the existing selected-model setup. Durable scoped intents protect Start and control recovery; malformed storage is preserved. Goal activity blocks the relevant composer without cancelling background work on chat navigation. Added native route tests, strict client-contract tests and seven synthetic browser scenarios covering consent/controls, lost Start/Resume, corrupt storage, separate chats, connection loss and compact dark layout. Full desktop suite passed 183 tests; the final header/focus adjustment then passed all seven focused goal scenarios. No live providers or client projects were used. Final release/security evidence is recorded in ignored `.runtime/goal-ui-*` files.
+
+
+### Desktop goal phase verification checkpoint (2026-11-05)
+Passed 134 client tests, 27 backend goal/API/scheduler tests and 14 native transport tests. The full browser suite passed all 183 tests without retries/flaky results; after the final header/focus/long-text layout adjustment all seven focused goal scenarios passed again. Production typecheck/build, Rust formatting and offline workspace Clippy with warnings denied passed. Main JS is 492.14 KB; goal controls and chat files are separate lazy chunks.
+
+Windows GUI release compiled offline. Verified subsystem 2, current HTML JS/CSS and both GoalWorkspace/ChatFiles asset names embedded in the executable. Native app was not launched. Unchanged Python wheels still match all source payload bytes. Security scans retain 15 low Python findings, 51 JS warnings, 207 raw secret candidates and zero scanner/JS parse errors. The one new candidate is an intentional dummy test field, documented without suppression; other findings still require review. No live provider calls, dependency installations, staging, commits, pushes or deployment. Existing native PDF timeout and prior PostgreSQL opt-in skips remain open. Final evidence: ignored `.runtime/goal-ui-phase-20261105.json` and associated browser/client/service/artifact reports.
+
+
+### Goal verification bridge implementation (2026-11-05)
+Added bounded read-only proof summaries to goal status and the desktop. The real-worker fixture verifies baseline failure, exact private-snapshot patch and protected test success; project source stays unchanged until a separate explicit delivery approval and canonical delivery tick. Later project edits are reflected in source_current. Goal acceptance remains unverified. Repeated completed-proof reads are checked against message/event/task/run/assignment counts. No live model calls or client projects were used. Phase evidence is kept in ignored `.runtime/goal-proof-*` outputs.
+
+
+### Goal verification bridge checkpoint (2026-11-05)
+The full Python regression ran 260 tests: 247 passed, 13 PostgreSQL opt-in skips, zero failures/errors; the unchanged native PDF timeout case remains excluded. Five final focused tests passed, including real private-snapshot tests, zero-mutation status reads and separate owner-approved source delivery with later-edit detection. All 135 client tests and 186 browser tests passed, with no browser retries/flaky results.
+
+Offline Python wheels match all current source payload bytes (53 service files and 37 File Skills files). The Windows GUI release compiled; subsystem 2 and current HTML plus GoalWorkspace/ChatFiles lazy assets were verified in the executable. Native app not launched. Security review remains open: 15 low Python findings, 51 JS warnings, 207 raw secret candidates, no scanner or JS parse errors. No live provider calls, dependency installations into the app environment, staging, commits, pushes or deployment. Existing documents are retained. Evidence: ignored `.runtime/goal-proof-phase-20261105.json` and associated regression/client/browser/readonly/artifact reports. Overall goal acceptance, full autonomous coding continuation and delegated Jarvis goal grants remain pending.
+
+
+### Reviewed failure continuation implementation (2026-11-05)
+Implemented failure review/admission/recovery and the desktop action. Tests use a scripted model and real registered native tests: the first proposal fails, the continuation proposes a correction, and a separately approved private revision passes without resetting the failed snapshot or writing the project source. Tests also cover source/proof drift, pause/resume context, budget accounting, owner-only strict APIs, withdrawal and terminal Stop behavior. No live provider or client-project data is used. Evidence lives in ignored `.runtime/goal-followup-*` outputs; source and existing project documents are retained.
+
+
+### Reviewed failure correction checkpoint (2026-11-05)
+Broad Python regression ran 266 tests: 253 passed, 13 PostgreSQL opt-in skips and zero failures/errors; the known native PDF timeout case remains excluded. Seven final focused actual-worker/API tests passed, including failed proposal -> reviewed correction -> passing private revision, evidence/source drift no-call guards, pause/resume context and terminal Stop. All 136 client tests and 14 native transport tests passed. Rust formatting and offline workspace Clippy with warnings denied passed.
+
+Earlier browser runs exposed history readiness/measurement races, retained in their reports. With explicit loading readiness, fonts settled, atomic geometry sampling and keyboard focus for the preview escaping assertion, the final full browser run passed all 188 tests with zero retries/flaky results. No pagination, spacing or XSS threshold was weakened. Windows GUI release built offline; verified subsystem 2 and current HTML/GoalWorkspace/ChatFiles assets embedded. Native app not launched. Wheels match all 54 service and 37 File Skills payload files.
+
+Security review remains open: 15 low Python findings, 51 JavaScript warnings, 207 raw secret candidates and no scanner/parse errors. No live provider calls, app-environment dependency installations, staging, commits, pushes or deployment. Full unattended goal execution, delegated Jarvis authority and independent acceptance completion remain pending. Evidence: ignored `.runtime/goal-followup-phase-20261105.json`, final acceptance/client/service logs and artifact checks.
+
+
+### Owner outcome acceptance (2026-11-05)
+Implemented owner outcome acceptance after the reviewed failure-correction loop. The human decision is durable and terminal; later source drift is visible. No existing project data was migrated, no provider was called, and no source delivery occurs during acceptance. Service, client, browser and native verification evidence is retained under ignored .runtime/goal-outcome-* files.
+
+
+Outcome phase verification (2026-11-05): 274 Python cases: 261 passed, 13 PostgreSQL opt-in skips, no failures/errors. Existing native PDF conversion timeout excluded and retained as open. 139 client tests, 191 browser tests (zero unexpected/flaky/retries), 14 native tests and offline Clippy passed. Offline Windows release has the current main/lazy UI assets; GUI PE subsystem verified, not interactively launched. Wheel payloads byte-matched: 55 coding-service and 37 file-skill files. Pinned scans: 15 LOW Python findings, 207 raw secret candidates, 51 JavaScript warnings, no scan errors; findings remain review items. No provider calls, staging, commits, pushes or sibling-repository changes. Evidence: ignored .runtime/goal-outcome-phase-20261105.json.
+
+
+### Native document rendering recovery (2026-11-05)
+Diagnosed native rendering with identical synthetic input under inherited versus restricted environments. Adding only three Windows profile location variables restored rendering. Updated FileSkills rendering.py/render_worker.py and boundary/chat tests. Installed only the source-byte-verified local FileSkills wheel into .runtime/document-reader-env, with no dependency downloads or Jarvis changes. Original failing diagnostic and successful follow-up evidence remain ignored under .runtime/document-*.
+
+
+Native document recovery verification (2026-11-05): all 69 rendering/agent/job/dependency/outcome cases and all 22 document-chat cases passed, including the formerly excluded native PDF conversion. Real styled two-page rendering and PDF-only conversion passed; both page images were separately inspected with no visible fixture clipping. Renderer manifests remain visually unverified. The verified wheel was installed only into the private document worker with --no-deps --no-index; Jarvis environment unchanged. Zero private renderer processes remained after tests. Scans retained 15 LOW findings and 207 raw secret candidates with zero scan errors; security review remains open. Current Windows assets and all wheel source payloads verified. No files staged, committed or pushed. Evidence: ignored .runtime/document-render-phase-20261105.json.
+
+
+### Approved investigation recovery (2026-11-05)
+Added goal_supervisor.py, a cooperative dispatch guard in GoalRuns.advance, and lifecycle installation in local_workbench.py. UI observes ready goals read-only. Recovery uses canonical messages and existing dispatcher capacity/CAS controls, with a small goal-start discovery index and no new tables. Scripted real-dispatcher tests reach all three rounds without UI polling or terminal callbacks; no external provider was called.
+
+
+Approved recovery verification (2026-11-05): 66 related goal/chat/dispatch Python cases passed. Final 13 focused supervisor cases also passed (overlap the broader set; not an additive unique count), including actual background dispatch without UI/callback, indexed joined-query planning and safe unexpected-adapter failure isolation. All 16 goal and 28 chat/history/navigation browser cases passed with zero unexpected/flaky results and no retries. Final wheels byte-match all 56 service and 37 FileSkills payload files. Offline Windows GUI release contains current main/lazy UI assets, PE subsystem 2; not interactively launched. Final pinned scans: 15 LOW Python findings, 207 raw secret candidates, 51 JS warnings, zero scan errors; review remains open, with no new medium finding. Git diff check clean, index empty. No live provider calls, staging, commits, pushes, deployments or sibling-project changes. Evidence: ignored .runtime/goal-supervisor-phase-20261105.json.
+
+
+### Owner-approved automatic failure investigation (2026-11-05)
+Added goal_failure_policy.py; refactored manual/automatic failure admission through the shared GoalFollowup reservation. Supervisor observes eligible failed verification under owner consent, never by impersonating a controller. Automatic follow-ups freeze policy authority and discard actions after revocation. Added strict API/client/native support, inline consent and unknown-response reconciliation. Synthetic real-snapshot tests preserve failed revisions and original project source; no live provider calls or client files used.
+
+
+Final failure-policy verification (2026-11-05): all 75 related Python cases, 141 client cases, 14 native transport cases and offline Clippy passed. All 195 desktop browser cases passed with zero unexpected/flaky outcomes and no retries; this supersedes the retained six-failure UTF-8 regression report. All 19 focused goal/policy checks passed, including Stop after uncertain policy approval (overlap the full browser set, not additive). Final Windows GUI build embeds current corrected main/lazy UI assets and has PE subsystem 2; not interactively launched. All wheel payloads match source: 57 service and 37 FileSkills files. Pinned scans remain 15 LOW Python findings, 207 raw secret candidates and 51 JS warnings, with zero scan errors. The new/touched policy and goal production modules have no Python findings or secret candidates; overall security review remains open. No live provider calls, application installations, staging, commits, pushes, deployment or sibling-repository changes. Evidence: ignored .runtime/goal-failure-policy-phase-20261105.json.
+
+
+### Scoped correction verification (2026-11-06)
+Added goal_verification_policy.py and a policy-aware worker protocol. Reused ProposalReview, private revisions, canonical assignments and existing registered execution rather than copying the executor. Native grant and revoke records live in canonical messages/events, with no new table. Typed SDK/desktop controls recover uncertain native consent/revocation without resending. Real synthetic native tests verify correction checks, cancellation cleanup, forged-capability/source-delivery denial and separate owner delivery. Models remain scripted; no live provider allowance was used.
+
+
+Final correction-verification checks (2026-11-06): 303 broad Python cases ran, 290 passed and 13 PostgreSQL opt-in cases skipped, with no failures/errors. All nine final native-policy cases passed, including distinct owner source delivery and actual native revocation cleanup; cases overlap the broad suite, not additive. 143 client, 198 browser (zero unexpected/flaky/retries), 14 native transport and offline Clippy passed. Windows GUI release embeds the current main/lazy assets, PE subsystem 2; not interactively launched. Both offline wheels contain all source-matched payloads: 58 service and 37 FileSkills files. Pinned scans remain 15 LOW Python findings, 207 raw secret candidates, 51 JS warnings and zero scan errors. Existing findings and release security review remain open. No live models, app installations, staging, commits, pushes, deployments or sibling-project changes. Git diff check clean and index empty. Evidence: ignored .runtime/goal-native-policy-phase-20261106.json.

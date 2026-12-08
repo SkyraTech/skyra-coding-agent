@@ -7,6 +7,8 @@ test('opens latest bounded history and prepends older pages without losing the r
   await expect(history).not.toContainText('History message 45:');
   await expect(history.locator('.message')).toHaveCount(20);
   const scroll=page.locator('.conversation-scroll');
+  await expect(scroll).toHaveAttribute('aria-busy','false');
+  await page.evaluate(()=>document.fonts.ready);
   expect(await scroll.evaluate(node=>node.scrollHeight-node.scrollTop-node.clientHeight)).toBeLessThan(48);
 
   const anchor=history.locator('[data-message-id="46"]');
@@ -15,8 +17,10 @@ test('opens latest bounded history and prepends older pages without losing the r
   const after=await anchor.boundingBox();
   expect(Math.abs(after!.y-before),JSON.stringify({before,after,scroll:await scroll.boundingBox()})).toBeLessThan(3);
   await expect(history).toContainText('History message 26:');
+  await expect(scroll).toHaveAttribute('aria-busy','false');
   await scroll.evaluate(node=>{node.scrollTop=0});
   await expect(history.locator('.message')).toHaveCount(60);
+  await expect(scroll).toHaveAttribute('aria-busy','false');
   await scroll.evaluate(node=>{node.scrollTop=0});
   await expect(history.locator('.message')).toHaveCount(65);
   await expect(page.getByRole('button',{name:'Load older messages',exact:true})).toHaveCount(0);

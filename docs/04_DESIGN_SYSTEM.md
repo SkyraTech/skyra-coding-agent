@@ -276,3 +276,59 @@ Use borderless assistant responses on the left and user messages on the right. D
 Progressive disclosure: concise plan and current step by default; expand to files read/changed, per-file diffs, command exit codes, test results and evidence. Proposed, approved, applied and tested changes are visually distinct. Success copy names verified acceptance and remaining limits. Failed/incomplete work is never green success. Avoid separate technical cards for every event.
 
 Each chat shows its own running/waiting/failed indicator when offscreen. Switching chats preserves drafts and running work. Stop targets the selected task, with clear pending-cancellation semantics. A separate stop-all control, if introduced, requires explicit scope and must not silently cancel unrelated chats.
+
+
+## 2026-11-05 — Failure-feedback requirements
+
+Reported test diagnostics use a collapsed inline disclosure within change verification, with existing typography/color tokens. Show relative file:line and recognized compiler code, clear untrusted/limited-coverage copy, and no raw-log card, modal, retry or apply action. Existing light/white and dark/black themes are retained.
+
+
+## 2026-11-05 — Independently verified revision snapshots
+
+The existing inline verification review explains when a revision starts from a fresh copy and preserves earlier snapshots. Native consent remains unchecked by default. No additional setup wizard, modal, reset button or automatic retry/apply control is added.
+
+
+## 2026-11-05 — Reviewed project-file delivery
+
+Verified proposals expose an inline Review project-file delivery control. The review identifies the file, baseline requirement, original backup, permission grant and current Ask/full behavior. Consent starts unchecked. Accepted delivery shows its own queued/approval/cancelled/delivered/reconciliation status and whether the delivered file still matches the tested version. No popup or additional wizard is introduced. Existing white/black themes and branding tokens are retained.
+
+
+## 2026-11-05 — Verified source-effect recovery
+
+Source reconciliation exposes an inline Inspect delivery recovery action. The observed classification and original attempt state are explicit, with an unchecked acknowledgement before recording metadata. Blocked evidence has no force option. Lost recovery responses use a separate saved intent with lookup/retry-same/withdraw. Recovered source and baseline outcomes have distinct labels. Historical proposals use Proposed replacement without a persistent not-applied claim that could contradict later delivery.
+
+
+### Goal history presentation (2026-11-05)
+Retain the existing light/dark branding and plain conversation layout. Automated goal instructions use the Skyra/assistant side and the label “Goal instruction”, rather than masquerading as messages typed by the owner. Goal events have compact validated summaries; approval payloads, original context and internal hashes are not raw expandable UI details. Invalid known records show a neutral unavailable result. This phase adds no setup wizard; an inline goal approval/progress/control surface is still planned.
+
+
+### Inline goal interaction (2026-11-05)
+Use a collapsible Project goals section in the conversation area, with plain rows and existing Skyra typography/light-dark tokens. Review uses the composer-selected model and one unchecked consent control, not a new setup wizard or model/budget form. Show reserved rounds/calls, state, dispatch deadline and unverified acceptance. Keep the header visible during internal scrolling, constrain expanded height in compact windows, preserve the composer and restore summary focus after explicit actions. Do not expose raw approval hashes, key slots or stored recovery payloads.
+
+
+### Goal proof presentation (2026-11-05)
+Within the existing collapsible goal section, show short per-change proof and delivery summaries without raw IDs or diagnostic payloads. Keep “Acceptance unverified” visible even when protected snapshot checks pass. Distinguish historical recorded delivery from current source; report later source edits and reconciliation needs plainly. Direct owners to the existing file-change review rather than adding a second approval panel or source-write shortcut.
+
+
+### Failure investigation interaction (2026-11-05)
+Offer a plain inline Review failure investigation action only for a single failed change with remaining rounds. Use the original goal model, not a new model/settings form. Show remaining calls, one unchecked consent control and explicit investigation/cancel actions. Preserve and reconcile unknown approvals across reload, with no automatic resend. Stop can close an uncertain same-run continuation. Hide private failure records and hashes in chat history; label their saved activity without raw technical payloads.
+
+
+### Owner outcome acceptance (2026-11-05)
+Use inline Project goals outcome review, with separate unchecked criterion acknowledgments and final owner acceptance. Hide normal Resume/Stop actions after acceptance. Show historical acceptance and evidence drift separately. Recover interrupted acceptance through the existing saved-intent UI; no setup popup or additional wizard.
+
+
+### Native document rendering recovery (2026-11-05)
+Document conversion and preview status retain their existing chat presentation; no additional setup popup was added. A completed renderer receipt stays visually unverified until separately reviewed. Two generated fixture page images were inspected for readable headings, styling, table flow and clipping.
+
+
+### Approved investigation recovery (2026-11-05)
+Existing Project goals status follows ready-to-continue work with GET polling so host recovery becomes visible without a user click. No new popup, permission wizard or automatic mutation request was added. Paused/stopped/uncertain goals keep their existing controls and recovery guidance.
+
+
+### Owner-approved automatic failure investigation (2026-11-05)
+Keep automatic-investigation review inline within Project goals, unchecked by default. Show the original model, remaining-call ceiling, deadline and separate test/write permissions. Provide Turn off automatic investigation and durable recovery for lost enable/revoke responses. Stop this goal remains available for uncertain policy operations. Policy history uses a compact neutral activity summary without private receipts or raw hashes.
+
+
+### Scoped correction verification (2026-11-06)
+Keep correction-check consent separate from automatic investigation consent, inline in Project goals. Show the fixed profile, proposal limit, deadline, registered-worker requirement and current-Windows-account/no-OS-sandbox disclosure. Consent starts unchecked and resets when another review is opened. Enable/revoke use the shared durable intent journal, including unknown-response lookup and Stop. No setup popup or new project-selection flow was added. Registered checks can be revoked without granting or revoking source delivery.

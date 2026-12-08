@@ -8,7 +8,7 @@ export default function ConnectionStatus({configured}:{configured:boolean}){
  useEffect(()=>{
   let live=true,timer:ReturnType<typeof setTimeout>;
   async function probe(){
-   try{const result=await transport.get('/v1/health') as {status?:unknown};if(live)setState(result?.status==='ready'?'available':'unavailable');}
+   try{const result=await transport.get('/v1/health') as {status?:unknown};if(live)setState((result?.status==='ready'||result?.status==='ok')?'available':'unavailable');}
    catch{if(live)setState('unavailable');}
    if(live)timer=setTimeout(probe,15000);
   }

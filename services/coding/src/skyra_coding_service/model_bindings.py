@@ -103,6 +103,16 @@ class BindingStore:
             if not row:raise CatalogueConflict('Binding unavailable')
         return {'binding_id':str(row['binding_id']),'is_enabled':False}
 
+    def verified_model_latencies(self, actor):
+        with self.database.transaction() as db:
+            rows = db.execute("""SELECT latest.model_id, latest.elapsed_client_ms FROM (
+                SELECT DISTINCT ON (model_id) model_id, state, elapsed_client_ms
+                FROM skyra_code.model_probe_observations WHERE owner_actor=%s
+                AND provider_request_attempted
+                ORDER BY model_id, observed_at DESC, observation_id DESC
+            ) latest WHERE latest.state='valid_json_response'""", (actor,))
+            return {str(row['model_id']): row['elapsed_client_ms'] for row in rows}
+
 
 class BoundProvider:
     """Resolve a pinned protected key immediately before the one-attempt model call."""
@@ -146,3 +156,45 @@ def register_bindings(runtime,store,vault,actor,factory):
         if prior is not None and getattr(prior,'binding_sha256',None)!=provider.binding_sha256:
             raise CatalogueConflict('Runtime binding identity collision')
         runtime.providers.setdefault(alias,provider)
+
+
+def register_approved_auto_route(runtime, store, vault, actor, project, binding_ids, factory):
+    """Register the ordered binding IDs from an approved project policy."""
+    from .provider_routing import ProjectAutoProvider, ProviderCandidate, select_verified_candidates
+
+    candidates = []
+    latencies = store.verified_model_latencies(actor)
+    for binding_id in dict.fromkeys(binding_ids):
+        binding = BoundProvider(store, vault, actor, project, binding_id, factory)
+        row = binding.check_scope(actor, project)
+        candidates.append((ProviderCandidate(binding, str(row['credential_id'])), latencies.get(str(row['model_id']))))
+    selected = select_verified_candidates(candidates)
+    if not selected:
+        return None
+    route = ProjectAutoProvider(actor, project, selected)
+    alias = 'catalogue_auto_' + route.binding_sha256
+    runtime.providers.setdefault(alias, route)
+    return alias
+
+
+def restore_auto_routes(path, runtime, store, vault, actor, factory):
+    """Load standing project approvals from the host's private workbench state."""
+    if not path.exists():
+        return {}
+    with path.open(encoding='utf-8') as config:
+        raw = config.read(65537)
+    if len(raw) > 65536:
+        raise ValueError('Auto route configuration is too large')
+    routes = json.loads(raw)
+    if not isinstance(routes, dict) or len(routes) > 64:
+        raise ValueError('Auto routes must be keyed by project')
+    for project, binding_ids in routes.items():
+        if (not project or not isinstance(binding_ids, list) or not 1 <= len(binding_ids) <= 64
+                or any(not isinstance(value, str) or str(UUID(value)) != value for value in binding_ids)):
+            raise ValueError('Auto routes require ordered canonical binding IDs')
+    restored = {}
+    for project, binding_ids in routes.items():
+        alias = register_approved_auto_route(runtime, store, vault, actor, project, binding_ids, factory)
+        if alias is not None:
+            restored[project] = alias
+    return restored

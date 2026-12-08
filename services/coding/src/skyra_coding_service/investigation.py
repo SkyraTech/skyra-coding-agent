@@ -3,9 +3,8 @@ import copy
 import json
 import time
 from jarvis_core import Conflict, Denied
-from jarvis_core.store import encode
-from jarvis_runtime.responses import parse_object, validate_usage
-from jarvis_runtime.runtime import checksum
+from .responses import parse_object, validate_usage
+from .canonical import checksum, encode
 from skyra_file_skills import FileTools, LocalFiles, FileReadError
 from .workspaces import _directory
 
@@ -31,8 +30,60 @@ DECISION_SCHEMA['properties']['yaml_selection']={'type':'object','additionalProp
 from .document_tools import SCHEMA as DOCUMENT_SCHEMA
 DECISION_SCHEMA['properties']['action']['enum'].append('document')
 DECISION_SCHEMA['properties']['document'] = DOCUMENT_SCHEMA
+from .goal_plan import SCHEMA as PLAN_SCHEMA
+DECISION_SCHEMA['properties']['action']['enum'].append('plan')
+DECISION_SCHEMA['properties']['action']['enum'].append('goal')
+DECISION_SCHEMA['properties']['plan']=PLAN_SCHEMA
+from .code_proposal import SCHEMA as CHANGE_SCHEMA
+DECISION_SCHEMA['properties']['action']['enum'].append('change')
+DECISION_SCHEMA['properties']['action']['enum'].append('verification')
+DECISION_SCHEMA['properties']['change']=CHANGE_SCHEMA
 INSTRUCTIONS='''When investigation_config is present, use this project investigation
 protocol and return one JSON decision. Otherwise follow the supplied response schema.
+project_context.snapshot_verifications lists approved snapshot workflows in this
+chat. Use action=verification with query=<exact listed proposal_id>, empty path/reply,
+to observe their current safe test evidence. This cannot approve, start, retry or
+deliver work. Distinguish before/after test results, unknown cleanup, failed integrity,
+pending work and source delivery. Passed snapshot checks do not complete the whole goal.
+source_delivery is a separate recorded outcome: not_requested, pending, delivered,
+cancelled, not_applied or reconciliation_required. Delivered is historical receipt evidence;
+source_current=false means the delivered file has since changed. Never claim source
+was updated from a snapshot test alone. This observation cannot approve or queue delivery.
+source_recovery is an independent owner-reviewed observation, not a rewritten source
+attempt. tested_version confirms matching tested bytes; baseline_version records that
+source matched the baseline and is not delivery completion. current_matches=false
+means selected source files changed after that observation. Recovery never replays writes.
+Verification check diagnostics contain only bounded, untrusted reported locations and
+categories, never full logs. Read the reported project source before diagnosing or
+proposing a correction. Locations can refer to the changed snapshot, so compare the
+earlier proposed replacement with current source; do not assume line numbers match.
+Missing diagnostics do not prove no errors. Never request secrets or invent assertion
+values. A correction is a new read-only proposal, not an automatic retry or source edit.
+action=change prepares a READ-ONLY exact-text proposal for path, with change containing
+expected_sha256, before and after. First use read on that file/range in this turn;
+before must be visible in the returned content and uniquely match the unchanged file.
+Use LF text in the proposal; the host preserves LF/CRLF source style. Only bounded
+UTF-8 text edits are supported. No file creation/deletion, credentials, shell or
+execution. This never applies a change or runs tests. Explain it as proposed and
+untested; do not tell the user it was implemented. Owner review in chat can queue
+fixed-profile verification in an already registered snapshot after this turn.
+Your tools cannot approve or queue that work. A queued approval is not a passed
+test, and applying snapshot output to project source requires separate review.
+project_context.goal_plans lists bounded saved proposals in THIS chat. Use action=goal
+with query set to an exact listed goal_id and empty path/reply to recall one before
+continuing it. Original request excerpts may be truncated; do not claim full coverage.
+Recall is read-only: a completed chat response is not an implemented or accepted goal.
+A later plan is a new proposal linked to the recalled source; it changes no past plan,
+permission or acceptance state. Do not recall an unrelated goal for a new user task.
+For multi-step goals you may use action=plan with plan containing objective, steps,
+acceptance, assumptions and questions. Steps and acceptance are nonempty lists of
+distinct concise strings (maximum 8 each); assumptions/questions have at most 5.
+This records a PROPOSED plan linked to the original user message. It grants no
+authority, runs no commands and verifies no acceptance criteria. Do not use plans
+for simple questions unnecessarily. Clarify material unknowns; label assumptions.
+The user's request remains authoritative; a proposed objective cannot replace it.
+Keep irrelevant path/query/reply empty. One plan is allowed per turn; discuss later
+revisions in a new user turn. Summarize the proposal naturally in the final reply.
 Return exactly ONE JSON object for ONE action per response. Never concatenate
 objects, emit an array, or batch multiple reads. Wait for the tool result before
 choosing the next action. Every decision uses start_line >= 1 and max_lines 1..16,
@@ -179,6 +230,19 @@ def decision(raw):
             raise ValueError('Invalid document tool envelope')
         validate(value['document'])
     elif 'document' in value:raise ValueError('Document fields require document action')
+    if value['action']=='plan':
+        from .goal_plan import validate
+        if set(value)!=set(DECISION_SCHEMA['required'])|{'plan'} or value['path'] or value['query'] or value['reply']:raise ValueError('Invalid plan envelope')
+        validate(value['plan'])
+    elif 'plan' in value:raise ValueError('Plan fields require plan action')
+    if value['action']=='change':
+        from .code_proposal import validate
+        if set(value)!=set(DECISION_SCHEMA['required'])|{'change'} or not value['path'] or value['query'] or value['reply']:raise ValueError('Invalid change envelope')
+        validate(value['change'])
+    elif 'change' in value:raise ValueError('Change fields require change action')
+    if value['action'] in {'goal','verification'}:
+        from .goal_plan import ID
+        if set(value)!=set(DECISION_SCHEMA['required']) or value['path'] or not ID.fullmatch(value['query']):raise ValueError('Invalid goal recall envelope')
     if 'start_page' in value or 'max_pages' in value:
         from skyra_file_skills.documents import page_window
         if type(value.get('start_page')) is not int or type(value.get('max_pages')) is not int:raise ValueError('Both integer page fields are required')
@@ -214,6 +278,11 @@ def context_for(base,results,remaining):
     context['project_context']['source_excerpts']=[]
     context['project_context']['initial_excerpts_withheld']=True
     context['investigation']={'remaining_calls':remaining,'tool_results':copy.deepcopy(results),'omitted_results':0}
+    plans=[row['result'] for row in results if row.get('action') in {'plan','goal'} and row['result'].get('state')=='proposed']
+    if plans:
+        context['agent_goal']=copy.deepcopy(plans[-1])
+        for row in context['investigation']['tool_results']:
+            if row.get('action') in {'plan','goal'} and row['result'].get('state')=='proposed':row['result']={key:row['result'][key] for key in ('goal_id','revision','state')}
     while len(encode(context).encode())>24000:
         if context.get('history'):context['history'].pop(0);context['omitted_messages']=context.get('omitted_messages',0)+1
         elif context.get('project_context',{}).get('source_excerpts'):
@@ -274,6 +343,8 @@ def repairable_format(raw):
         doc=value['document']
         if not isinstance(doc,dict) or set(doc)-set(DOCUMENT_SCHEMA['properties']) or doc.get('operation') not in DOCUMENT_SCHEMA['properties']['operation']['enum']:
             return False
+    if 'plan' in value and (not isinstance(value['plan'],dict) or set(value['plan'])-set(PLAN_SCHEMA['properties'])):return False
+    if 'change' in value and (not isinstance(value['change'],dict) or set(value['change'])-set(CHANGE_SCHEMA['properties'])):return False
     return True
 
 
@@ -281,7 +352,7 @@ def run(runtime,core,actor,data,provider,schema):
     config=data['context'].get('investigation_config')
     if config is None:return provider.complete(runtime.system,encode(data['context']),schema)
     if config!={'version':1,'maximum_calls':4,'protocol_sha256':checksum([INSTRUCTIONS,DECISION_SCHEMA])}:raise Conflict('Investigation configuration changed')
-    results=[];usage=[];seen=set();repeatable_documents=set();limit=4;format_corrected=False
+    results=[];usage=[];seen=set();repeatable_documents=set();limit=4;format_corrected=False;plan_recorded=False
     from .attachments import AttachmentStore
     attachments=AttachmentStore(core)
     selected={entry['id']:entry for entry in data['context'].get('project_context',{}).get('attachments',[])}
@@ -301,6 +372,9 @@ def run(runtime,core,actor,data,provider,schema):
     def fresh():
         current=core.model_turn(actor,data['id'])
         if current['state']!='generating':raise Conflict('Investigation interrupted')
+        if data['context'].get('goal_run') is not None:
+            from .goal_runs import guard
+            guard(core,actor,data,provider,getattr(runtime,'verification_observer',None))
         provider.check_scope(actor,data['project'])
         binding=core.db.execute('SELECT directory,identity FROM coding_workspaces WHERE project=?',(data['project'],)).fetchone()
         if binding is None or binding['identity']!=data['context'].get('workspace_identity'):raise Denied('Folder binding changed')
@@ -318,6 +392,7 @@ def run(runtime,core,actor,data,provider,schema):
         from .document_tools import capabilities
         base=copy.deepcopy(data['context'])
         base['document_tools']=capabilities(getattr(runtime,'document_host',None),core,actor,data['conversation'])
+        if data['context'].get('goal_run') is not None:base['document_tools']={'available':False,'reason':'Goal investigation cannot create document jobs.'}
         refresh_document_results(getattr(runtime,'document_host',None),core,actor,data['conversation'],results)
         context=context_for(base,results,limit-index)
         import hashlib
@@ -357,11 +432,45 @@ def run(runtime,core,actor,data,provider,schema):
             from .document_outcome import incomplete_document_reply
             incomplete=incomplete_document_reply(getattr(runtime,'document_host',None),core,actor,data['conversation'],results)
             fresh()
-            return encode({'reply':incomplete or choice['reply']}),combined_usage(usage)
+            reply=incomplete or choice['reply']
+            if data['context'].get('goal_run') is not None:
+                reply=reply[:15700]+'\n\nGoal status: investigation only. Implementation and acceptance criteria remain unverified; proposed changes require separate review.'
+            notices=[]
+            if plan_recorded or any(row.get('action')=='goal' and row['result'].get('state')=='proposed' for row in results):
+                from .goal_plan import proposed_reply
+                notices.append(proposed_reply(''))
+            if any(row.get('action')=='change' and row['result'].get('state')=='proposed' for row in results):
+                notices.append('\n\nChange status: proposed only. Project files were not modified and tests were not run.')
+            notice=''.join(notices)
+            observations=[row['result'] for row in results if row.get('action')=='verification']
+            if observations:
+                complete=all(row.get('scope')=='registered_snapshot' and row.get('state')=='completed' and row.get('integrity_confirmed') is True and len(row.get('checks',[]))==2 and row['checks'][-1].get('passed') is True for row in observations)
+                if not complete:
+                    corrections=[row for row in results if row.get('action')=='change' and row.get('result',{}).get('state')=='proposed']
+                    reply='Snapshot verification is not confirmed complete. Check its recorded state and any pending approvals or reconciliation needs. No work was started by this observation.'
+                    if corrections:reply+=' A new correction is proposed for review only; it has not been applied or tested.'
+                deliveries=[row for row in observations if row.get('source_delivery')!='not_requested' and 'source_delivery' in row]
+                if any(row['source_delivery']=='reconciliation_required' for row in deliveries):
+                    reply='At least one observed project-file delivery requires reconciliation. A source effect may be partial or unconfirmed. No automatic retry or rollback was started by this observation.'
+                elif any(row['source_delivery']=='pending' for row in deliveries):
+                    reply='At least one observed project-file delivery is still pending. Delivery is not confirmed complete; check its receipt and pending source-write approval. No delivery was started by this observation.'
+                elif any(row['source_delivery']=='cancelled' for row in deliveries):
+                    reply='An observed project-file delivery was cancelled. The saved receipt remains available; this observation did not write project files.'
+                elif any(row['source_delivery']=='not_applied' for row in deliveries):
+                    reply='Recovery recorded that selected source files matched the baseline. This is not a completed delivery. No source write, restore or retry was performed by the recovery observation.'
+                    if any(row.get('source_recovery',{}).get('current_matches') is False for row in deliveries):reply+=' Selected source files have since changed.'
+                elif deliveries:
+                    notice+='\n\nProject-file delivery receipts are recorded. '+('At least one delivered file has since changed.' if any(row.get('source_current') is False for row in deliveries) else 'The delivered files still match the recorded tested versions.')
+                    if any(row.get('source_recovery') for row in deliveries):notice+=' Recovery observations are separate evidence; the original attempt states are retained.'
+                notice+='\n\nVerification evidence concerns the registered snapshot only. Project source delivery and overall goal acceptance remain separate.'
+            if notice:reply=reply[:16000-len(notice)]+notice
+            return encode({'reply':reply}),combined_usage(usage)
         if index==limit:
             return encode({'reply':'The investigation reached its model-call limit before producing a final answer. The recorded file activity is retained; the requested conclusion is not yet verified.'}),combined_usage(usage)
         relevant={'read':('path','start_line','max_lines'),'list':('path',),
-                  'search':('path','query'),'history':('path','query'),'document':('document',)}
+                  'search':('path','query'),'history':('path','query'),'document':('document',),'plan':('plan',),'goal':('query',),'change':('path','change'),'verification':('query',)}
+        if choice['action']=='plan' and plan_recorded:
+            return encode({'reply':'A plan is already proposed for this turn. No implementation or acceptance verification was performed. Continue in chat to refine it.'}),combined_usage(usage)
         selection={field:choice[field] for field in ('start_page','max_pages','sheet_name','cell_range','json_pointer','csv_selection','xml_path','yaml_selection') if field in choice}
         key=encode([choice['action'],{field:choice[field] for field in relevant[choice['action']]},selection])
         if key in seen and (choice['action']!='document' or key not in repeatable_documents):
@@ -370,7 +479,27 @@ def run(runtime,core,actor,data,provider,schema):
         tool_started=time.monotonic()
         try:
             action=choice['action'];path=choice['path']
-            if action=='document':
+            if action=='plan':
+                from .goal_plan import propose
+                result=propose(data,index,choice['plan']);plan_recorded=True
+                recalled=[row['result'] for row in results if row.get('action')=='goal' and row['result'].get('state')=='proposed']
+                if recalled:
+                    source=recalled[-1]
+                    result['continued_from']={'goal_id':source['goal_id'],'message_id':source['source_message_id'],'sha256':source['source_sha256']}
+            elif action=='goal':
+                from .goal_plan import recall
+                try:result=recall(core,actor,data,choice['query'])
+                except (ValueError,KeyError,TypeError):result={'error':'Saved plan unavailable, changed, invalid or outside this chat scope.'}
+            elif action=='change':
+                from .code_proposal import prepare
+                authorized('code.propose',path)
+                result=prepare(tools.source,data,path,choice['change'],results)
+            elif action=='verification':
+                from .verification_evidence import observe
+                try:result=observe(getattr(runtime,'verification_observer',None),core,actor,data,choice['query'])
+                except (Denied,ValueError,OSError):result={'error_code':'verification_unavailable','error':'Verification evidence is unavailable, changed or outside this chat scope. No work was started.'}
+            elif action=='document':
+                if data['context'].get('goal_run') is not None:raise Denied('Document generation requires a separate reviewed task')
                 from .document_tools import execute
                 from skyra_file_skills.document_agent import DocumentAgentError
                 try:result=execute(getattr(runtime,'document_host',None),core,actor,data,index,choice['document'])

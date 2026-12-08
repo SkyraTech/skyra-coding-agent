@@ -89,5 +89,64 @@ class InspectionTests(unittest.TestCase):
     def test_context_is_bounded_without_claiming_all_evidence_fits(self):
         for n in range(30):self.write('P'+str(n)+'/Cority.cs','// INT041 Cority\n'+'// source destination '+('x'*300)+'\n'*2)
         result=inspect(self.root,'INT041 Cority')
-        from jarvis_core.store import encode
+        from skyra_coding_service.canonical import encode
         self.assertLessEqual(len(encode(result).encode()),11500)
+
+    def test_accelerated_mode_parity_with_ripgrep_stub(self):
+        for n in range(6):
+            self.write(f'feature_{n:02d}.ts', '// router feature matching request\n')
+        self.write('RouterService.cs', '// unrelated implementation\n')
+        fake_matches = [{'path': f'feature_{n:02d}.ts', 'start_line': 1, 'end_line': 1, 'content': '// router feature matching request', 'score': 2} for n in range(6)]
+        with patch('skyra_coding_service.project_inspection.fast_search', return_value={'matches': fake_matches, 'searched': 7, 'complete': True}):
+            result = inspect(self.root, 'Explain router')
+        paths = [row['path'] for row in result['source_excerpts']]
+        self.assertNotIn('RouterService.cs', paths)
+        self.assertEqual(6, len(paths))
+        self.assertTrue(all('router feature' in row['content'] for row in result['source_excerpts']))
+
+    def test_fallback_zero_matches_provides_sample_context_with_filename_boost(self):
+        for n in range(5):
+            self.write(f'module_{n:02d}.ts', '// generic unrelated code\n')
+        self.write('unmatched_tool.ts', '// generic code without query word\n')
+        with patch('skyra_coding_service.project_inspection.fast_search', return_value=None):
+            result = inspect(self.root, 'Find unmatched_tool')
+        paths = [row['path'] for row in result['source_excerpts']]
+        self.assertIn('unmatched_tool.ts', paths)
+        self.assertEqual('unmatched_tool.ts', paths[0])
+        self.assertEqual(6, len(paths))
+
+    def test_fallback_partial_content_matches_excludes_non_matching_filler(self):
+        self.write('src/auth.ts', '// login telemetry verification\n')
+        self.write('src/session.ts', '// session telemetry handling\n')
+        for n in range(8):
+            self.write(f'unrelated_{n:02d}.ts', '// unrelated payload\n')
+        with patch('skyra_coding_service.project_inspection.fast_search', return_value=None):
+            result = inspect(self.root, 'telemetry verification')
+        paths = [row['path'] for row in result['source_excerpts']]
+        self.assertEqual(['src/auth.ts', 'src/session.ts'], sorted(paths))
+        self.assertEqual(2, len(paths))
+
+    def test_repeated_query_deterministic_ordering_and_no_tree_changes(self):
+        for n in range(5):
+            self.write(f'service_{n:02d}.ts', f'// telemetry dispatcher step {n}\n')
+        before = {str(p.relative_to(self.root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in self.root.rglob('*') if p.is_file()}
+        res1 = inspect(self.root, 'telemetry dispatcher')
+        res2 = inspect(self.root, 'telemetry dispatcher')
+        from skyra_coding_service.canonical import encode
+        self.assertEqual(encode(res1), encode(res2))
+        after = {str(p.relative_to(self.root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in self.root.rglob('*') if p.is_file()}
+        self.assertEqual(before, after)
+
+    def test_unicode_content_and_normalized_path_separators(self):
+        self.write('src/components/unicode_widget.tsx', '// telemetry \U0001f680 \u2705 verified pipeline\n')
+        result = inspect(self.root, 'verified pipeline')
+        self.assertTrue(any(row['path'] == 'src/components/unicode_widget.tsx' for row in result['source_excerpts']))
+        self.assertTrue(all('\\' not in row['path'] for row in result['source_excerpts']))
+        self.assertTrue(any('\U0001f680' in row['content'] for row in result['source_excerpts']))
+
+    def test_malformed_accelerated_search_falls_back_safely(self):
+        self.write('app.ts', '// INT999 robust fallback test\n')
+        with patch('skyra_coding_service.project_inspection.fast_search', return_value={'matches': [], 'searched': 0, 'complete': False}):
+            result = inspect(self.root, 'INT999 robust')
+        self.assertTrue(any(row['path'] == 'app.ts' for row in result['source_excerpts']))
+        self.assertTrue(result['coverage']['truncated'])

@@ -474,6 +474,8 @@ class DocumentChatToolTests(unittest.TestCase):
         while self.host.jobs.diagnostics()['outstanding']:
             if time.monotonic()>deadline:self.fail('Native PDF job did not drain')
             time.sleep(.05)
+        status=self.host.documents.status(self.core,'owner',self.session,job)
+        self.assertEqual('completed',status['state'],status.get('failure'))
         result=self.host.documents.artifacts(self.core,'owner',self.session,job)
         self.assertFalse(result['render_verified']);self.assertIn('output.pdf',[file['name'] for file in result['files']])
         import base64

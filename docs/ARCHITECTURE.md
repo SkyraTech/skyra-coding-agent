@@ -537,3 +537,74 @@ The guard is a processing-status boundary, not semantic task verification. A com
 Authoritative plan: docs/05_PROJECT_TASKS.md, Authoritative agent delivery plan - 2026-11-04. Product requirements are in 01; runtime/folder/storage boundaries in 02; implementation rules in 03; normal-chat UX in 04; target contracts in 07; acceptance in 08; trust/operations in 09. These planned capabilities are not marked implemented.
 
 Skyra Code becomes a standalone desktop plus headless coding agent; Jarvis orchestrates it and other role-scoped capabilities through authenticated APIs. One durable governed loop and canonical history serves coding, review, testing and later research/document/management roles. Do not duplicate engines or create a repository/database/service per role. Online providers first; local models later. Next priority is goal/acceptance state plus ordinary-chat file changes, then build/test/review/repair, supervised E2E Suite dogfooding, durable autonomy and independent Jarvis-connected packaging. Reuse existing skills and boundaries; preserve current state and no-stage/no-commit/no-push constraints.
+
+
+## Initial agent goal/plan implementation - 2026-11-04
+
+services/coding/src/skyra_coding_service/goal_plan.py owns bounded proposal validation and host-owned identity/state projection. investigation.py integrates one proposed plan into canonical result history and preserves agent_goal within subsequent turn context. The desktop displays a validated compact proposal summary; final answers keep an explicit unverified notice. No new persistence, command authority or sibling runtime changes. The larger agent plan remains authoritative in docs/05_PROJECT_TASKS.md; Phase A is partial until cross-turn continuation and evidence lifecycle are implemented.
+
+
+## Continued goals and proposed source replacements - 2026-11-05
+
+Goal-plan discovery/recall/provenance remains in goal_plan.py; normal-chat integration is in project_chat.py/investigation.py. code_proposal.py owns pure read-only exact replacement preparation using shared LocalFiles. Canonical messages store both proposal types; no separate database. Transcript presents validated recalled steps/checks and before/replacement snippets. Same four-call/context limits, source invalidation, permissions and Stop gates apply. Next work is governed approval/application and independent build/test/repair, not an untested direct-write shortcut.
+
+
+## 2026-11-05 — Owner-reviewed snapshot verification
+
+Chat proposal -> inline controller review -> explicit native consent -> atomic canonical run/assignment/approval -> guarded registered snapshot worker -> baseline/patch/test/diff -> compact evidence in chat. Read-only verification tool exposes confirmed observations to subsequent model turns; host completion notices distinguish pending/unconfirmed checks from snapshot success and separate source delivery. Verification UI is lazy-loaded. Closing/switching views does not cancel host assignments. No automatic source promotion, autonomous repair loop or arbitrary-project runtime admission is claimed.
+
+
+## 2026-11-05 — Bounded failure feedback and correction proposals
+
+Failed snapshot -> safe bounded diagnostic projection -> read-only verification observation -> same-turn source read -> new exact-text correction proposal. Host final-status guard states that the verification remains incomplete and any correction is unapplied/untested. A test-output location is a navigation hint, not trusted instructions, an automatic command or evidence of project-source delivery.
+
+
+## 2026-11-05 — Independently verified revision snapshots
+
+Terminal reviewed registered snapshot -> read original source -> correction proposal -> owner review/consent -> fresh private selected-file copy -> canonical baseline/patch/retest/diff -> independent evidence. The worker resolves revision copies per run without mutating the global workspace registry. All later dispatches validate private manifest and baseline bytes; a missing/changed copy requires reconciliation. Earlier receipts continue to resolve their original snapshots.
+
+
+## 2026-11-05 — Reviewed project-file delivery
+
+Verified snapshot -> separate hashed owner source review -> atomic source task/policy/approval receipt -> existing queued worker -> run-scoped canonical journalled writer -> delivery evidence -> readable chat receipt. Private revision workspaces are resolved per run at dispatch. Read-only verification observations include delivery outcome/current-file status and host completion guards; they cannot trigger source writes. Source delivery never stages, commits, pushes or deploys. Confirmed source-delivery inputs can form the next private baseline only after all selected source files match their recorded tested hashes.
+
+
+## 2026-11-05 — Verified source-effect recovery
+
+Uncertain source effect -> bounded selected-source/journal/backup inspection -> owner-reviewed hashed observation -> independent recovery evidence -> distinct tested_version/baseline_version status. Core task history stays intact. Recognized tested bytes can form a subsequent private baseline; baseline confirmation is not delivery. No source restoration, automatic retry, force outcome or new worker loop exists. The existing model observation tool exposes only safe status metadata.
+
+
+### Goal manager foundation (2026-11-05)
+The host now composes `GoalRuns` with canonical ProjectConversation and ChatDispatcher. Owner-approved same-chat plans carry original-request, plan-record, folder, model-settings and protocol bindings into at most three rounds/twelve calls. Canonical message records persist approval, reservations and controls; no schema migration/new table was required. Completion callbacks advance investigation only, while proposals/revised plans stop for review. Source execution/delivery/recovery remain separate existing services. GET never advances work, uncertain generation is not replayed, and desktop navigation does not own execution. Goal API is controller-only; inline goal controls, native route/client support, delegated Jarvis access and the complete coding/testing/review loop remain future work.
+
+
+### Desktop goal surface (2026-11-05)
+The desktop now reaches the existing manager through a strict reusable GoalClient and fixed native HTTP routes. Lazy GoalWorkspace provides inline review, explicit bounded-call consent, progress and controls. Scoped durable journals handle unknown admission/control outcomes; status polls are read-only and stale responses cannot overwrite a newer acknowledged control. A same-run Stop safely supersedes uncertain continuation. App tracks goal activity by project/chat and preserves background host execution when navigating. No new database schema or source-write path was added. Delegated Jarvis authority and the complete coding/review/testing manager are still separate pending work.
+
+
+### Goal-to-verification evidence link (2026-11-05)
+GoalRuns retains canonical change links independently of its investigation lifecycle and obtains a small safe summary through `goal_verification.observe` -> existing `ProposalReview.observe`. GoalClient validates summary scope/shape and GoalWorkspace displays/follows pending approved work using reads only. Verification and delivery remain existing owner-controlled services. A passed protected snapshot test, recorded delivery and full goal acceptance are distinct; the latter remains unverified. No automatic retry, approval, execution, delivery or model continuation is triggered by status polling.
+
+
+### Reviewed failure correction loop (2026-11-05)
+GoalFollowup reviews a canonical failed verification, admits one hash-bound owner intent and reserves the next existing goal round. The original model receives frozen safe failure context through the ordinary investigation runtime. Guarded continuation can propose a correction; the existing owner-reviewed private-revision workflow tests it without resetting failed snapshots or promoting source. Context persists across explicit pause/resume; model dispatch is blocked on drift, Stop, deadline or exhausted rounds. Lookup is read-only and withdrawal prevents delayed admission. UI and native transport expose only these bounded operations. Full unattended policy-based loops, delegated Jarvis grants and independent acceptance completion remain pending.
+
+
+### Owner outcome acceptance (2026-11-05)
+Owner acceptance is a terminal observation layer over the existing goal, verification and delivery services. It uses existing canonical message/event storage and the shared desktop intent journal. It never writes project files, dispatches tools or renews model budgets. owner_accepted means the owner reviewed the criteria; independent acceptance verification and unattended continuation remain future work.
+
+
+### Native document rendering recovery (2026-11-05)
+Resolved the native Windows renderer environment/pipe failure in the reusable FileSkills layer, so consumers receive the fix through packaged skills rather than duplicated per-app code. The desktop UI and coding-service contracts did not change for this repair. The private document worker runs the verified local wheel; development workbench imports this checkout and the configured worker runtime.
+
+
+### Approved investigation recovery (2026-11-05)
+Background recovery is orchestration over GoalRuns and ChatDispatcher, not a second executor. Durable authority remains in canonical approved goal/turn records. The supervisor holds no new paid-call, native execution, source-write or completion grant. Its service-owned partial goal-start index improves discovery with large chat histories. The host lifecycle starts recovery after dependencies and stops it before dispatcher shutdown.
+
+
+### Owner-approved automatic failure investigation (2026-11-05)
+The failure policy is a reusable orchestration capability over existing goal, verification and dispatcher services. Owner authorization and frozen failure evidence are canonical; the supervisor only triggers the shared continuation path. UI/SDK/native transport remain clients of strict scoped endpoints. Protected verification, source writes and owner acceptance remain distinct authorities. Jarvis delegation and a complete unattended execution policy are future layers, not implicit controller access.
+
+
+### Scoped correction verification (2026-11-06)
+Automatic correction verification is a policy layer over the shared ProposalReview/Assignments/CodingWorkflow/ReviewedFileWorker chain. It is independent of the model-call policy and source writer. A distinct internal capability is checked at review, admission, worker dispatch and native polling. Four-step graphs retain their normal payloads and add a versioned policy_guard marker. The UI is a typed client of owner-only routes; Jarvis still needs future explicit delegation. Source delivery and goal acceptance remain separately authorized. Existing worker scheduling is reused and must be configured/running; no separate executor is introduced.

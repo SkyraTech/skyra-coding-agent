@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from jarvis_core import Core, Denied, Conflict
-from jarvis_core.store import encode
+from .canonical import encode
 from skyra_file_skills import LocalFiles
 from skyra_file_skills.document_agent import DocumentAgent, DocumentArtifactStore, DocumentJobs
 from .document_chats import ConversationDocuments

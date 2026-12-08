@@ -7,9 +7,19 @@ sys.path[:0]=[str(ROOT/'services/coding/src'),str(ROOT.parent/'skyra-jarvis/pack
     str(ROOT.parent/'skyra-jarvis/services/core/src'),str(ROOT.parent/'skyra-jarvis/apps/desktop'),
     str(ROOT.parent/'skyra-jarvis/workers/coding/src'),str(ROOT.parent/'skyra-jarvis/services/runner/src')]
 from skyra_coding_service.online_provider import NvidiaProvider
-from jarvis_runtime.responses import IncompleteResponse
+from skyra_coding_service.responses import IncompleteResponse
 
 class NvidiaTests(unittest.TestCase):
+    def test_line_anchor_schema_is_prompted_without_structured_wire_format(self):
+        schema = {'properties': {'patches': {'items': {'properties': {'start_line': {'type': 'integer'}}}}}}
+        with patch('urllib.request.build_opener') as build:
+            build.return_value.open.return_value = io.BytesIO(
+                b'{"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}')
+            NvidiaProvider('nvidia','fixture/model','x'*30,structured_output=True).complete('s','c',schema)
+            body = json.loads(build.return_value.open.call_args.args[0].data)
+            self.assertNotIn('response_format', body)
+            self.assertIn('start_line', body['messages'][0]['content'])
+
     def test_factory_enables_schema_only_for_live_verified_capability(self):
         from skyra_coding_service.online_provider import create_online_provider
         known='nvidia/nemotron-3-ultra-550b-a55b'

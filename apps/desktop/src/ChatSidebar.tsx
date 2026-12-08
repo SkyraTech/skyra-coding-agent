@@ -57,6 +57,28 @@ export default function ChatSidebar({
       }
     } catch (e) {
       if (sequence.current === request) {
+        try {
+          const fallback = (await transport.get(`/v1/projects/${encodeURIComponent(project)}/conversations`)) as Array<{
+            id: string;
+            title?: string;
+            message_count?: number;
+          }>;
+          if (sequence.current === request && Array.isArray(fallback)) {
+            const mappedRows: Chat[] = fallback.map((c) => ({
+              id: c.id,
+              title: c.title || `Chat ${c.id.slice(0, 8)}`,
+              custom_title: Boolean(c.title),
+              pinned: false,
+              archived: false,
+              revision: 1,
+              message_count: c.message_count || 0,
+            }));
+            setRows(mappedRows);
+            const cur = mappedRows.find((r) => r.id === session);
+            if (cur) titleChanged(cur.title);
+            return;
+          }
+        } catch {}
         setError(e instanceof Error ? e.message : "Unable to load chats.");
         setRows([]);
       }

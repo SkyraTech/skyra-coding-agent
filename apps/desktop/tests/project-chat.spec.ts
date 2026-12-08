@@ -1,5 +1,100 @@
 import {test,expect} from '@playwright/test';
 
+test('automated goal instructions are labelled separately and private goal metadata stays hidden',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.removeItem('skyra-code.task-mode.v1');
+  localStorage.setItem('fixture.normal-messages',JSON.stringify({session:[
+   {id:1,role:'user',content:'Inspect the synthetic project.'},
+   {id:2,role:'user',content:'Investigate the approved goal step.'},
+   {id:3,role:'tool',content:JSON.stringify({kind:'coding.goal_turn_started',run_id:'a'.repeat(32),turn_id:'b'.repeat(32),round:1,message_id:2,project:'project',chat:'session',private:'PRIVATE_GOAL_METADATA'})},
+   {id:4,role:'assistant',content:'The source was inspected. Acceptance remains unverified.'}
+  ]}));
+ });
+ await page.goto('/?preview=1');
+ await expect(page.locator('[data-message-id="1"] .message-label')).toContainText('You');
+ await expect(page.locator('[data-message-id="2"] .message-label')).toHaveText('SGoal instruction');
+ await expect(page.locator('[data-message-id="2"]')).toHaveClass(/assistant/);
+ await page.locator('details.activity-group > summary').click();
+ await expect(page.locator('[data-message-id="3"]')).toContainText('Goal instruction recorded');
+ await expect(page.locator('body')).not.toContainText('PRIVATE_GOAL_METADATA');
+ await page.screenshot({path:'../../.results/chat-goal-instruction.png',fullPage:true});
+});
+
+test('read-only file proposal shows before and replacement without apply controls',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.removeItem('skyra-code.task-mode.v1');
+  localStorage.setItem('fixture.normal-messages',JSON.stringify({session:[
+   {id:1,role:'user',content:'Propose a change to the synthetic count.'},
+   {id:2,role:'tool',content:JSON.stringify({kind:'coding.investigation_result',action:'change',turn_id:'a'.repeat(32),round:2,
+    result:{turn_id:'a'.repeat(32),proposal_id:'b'.repeat(32),path:'src/feature.ts',state:'proposed',applied:false,tests_run:false,
+     source_sha256:'c'.repeat(64),proposed_sha256:'d'.repeat(64),before:'export const count = 1;',after:'export const count = 2;'}})},
+   {id:3,role:'assistant',content:'This is a proposed replacement. The project has not been changed or tested.'}
+  ]}));
+ });
+ await page.goto('/?preview=1');
+ await expect(page.locator('details.activity-group > summary')).toContainText('File change proposed');
+ await page.locator('details.activity-group > summary').click();
+ await page.locator('[data-message-id="2"] summary').click();
+ const entry=page.locator('[data-message-id="2"]');
+ await expect(entry).toContainText('Recorded as an unapplied, untested proposal.');
+ await expect(entry.locator('pre').nth(0)).toHaveText('export const count = 1;');
+ await expect(entry.locator('pre').nth(1)).toHaveText('export const count = 2;');
+ await expect(entry).not.toContainText('source_sha256');
+ await expect(entry.getByRole('button',{name:'Review verification',exact:true})).toHaveCount(1);
+ await expect(entry.getByRole('button',{name:'Approve and queue verification',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('dialog')).not.toBeVisible();
+ await page.screenshot({path:'../../.results/chat-code-proposal.png',fullPage:true});
+});
+
+test('recalled goal shows its earlier proposal without approval or raw request data',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.removeItem('skyra-code.task-mode.v1');
+  localStorage.setItem('fixture.normal-messages',JSON.stringify({session:[
+   {id:3,role:'user',content:'Continue the earlier plan.'},
+   {id:4,role:'tool',content:JSON.stringify({kind:'coding.investigation_result',action:'goal',turn_id:'b'.repeat(32),round:1,
+    result:{goal_id:'a'.repeat(32),user_message_id:1,source_message_id:2,source_sha256:'c'.repeat(64),revision:1,state:'proposed',acceptance_state:'unverified',starts_work:false,
+     objective:'Continue the synthetic feature',steps:[{id:'1',description:'Inspect the existing conventions',state:'proposed'}],
+     acceptance:[{id:'1',description:'Verify the agreed behaviour',state:'unverified'}],assumptions:[],questions:[],original_request_excerpt:'PRIVATE_REQUEST_METADATA'}})},
+   {id:5,role:'assistant',content:'The earlier proposal is recalled. Its checks remain unverified.'}
+  ]}));
+ });
+ await page.goto('/?preview=1');
+ await expect(page.locator('details.activity-group > summary')).toContainText('Earlier plan recalled');
+ await page.locator('details.activity-group > summary').click();
+ await page.locator('[data-message-id="4"] summary').click();
+ await expect(page.locator('[data-message-id="4"]')).toContainText('Inspect the existing conventions');
+ await expect(page.locator('[data-message-id="4"]')).toContainText('acceptance is unverified');
+ await expect(page.locator('[data-message-id="4"]')).not.toContainText('PRIVATE_REQUEST_METADATA');
+ await expect(page.locator('[data-message-id="4"] pre')).toHaveCount(0);
+ await expect(page.getByRole('dialog')).not.toBeVisible();
+ await page.screenshot({path:'../../.results/recalled-goal-plan.png',fullPage:true});
+});
+
+test('proposed plan is readable in normal chat and does not imply execution',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.removeItem('skyra-code.task-mode.v1');
+  localStorage.setItem('fixture.normal-messages',JSON.stringify({session:[
+   {id:1,role:'user',content:'Plan a synthetic feature.'},
+   {id:2,role:'tool',content:JSON.stringify({kind:'coding.investigation_result',action:'plan',turn_id:'a'.repeat(32),round:1,
+    result:{goal_id:'a'.repeat(32),user_message_id:1,revision:1,state:'proposed',acceptance_state:'unverified',starts_work:false,
+     objective:'Inspect and plan a synthetic feature',steps:[{id:'1',description:'Inspect the manifest',state:'proposed'}],
+     acceptance:[{id:'1',description:'Cite the inspected source',state:'unverified'}],assumptions:[],questions:[]}})},
+   {id:3,role:'assistant',content:'I propose inspecting the manifest first. Acceptance remains unverified.'}
+  ]}));
+ });
+ await page.goto('/?preview=1');
+ await expect(page.locator('details.activity-group > summary')).toContainText('Plan proposed');
+ await page.locator('details.activity-group > summary').click();
+ await page.locator('[data-message-id="2"] summary').click();
+ await expect(page.locator('[data-message-id="2"]')).toContainText('acceptance is unverified');
+ await expect(page.locator('[data-message-id="2"]')).toContainText('Inspect the manifest');
+ await expect(page.locator('[data-message-id="2"]')).toContainText('Cite the inspected source');
+ await expect(page.locator('[data-message-id="2"] pre')).toHaveCount(0);
+ await expect(page.getByRole('dialog')).not.toBeVisible();
+ await expect(page.getByText('I propose inspecting the manifest first. Acceptance remains unverified.',{exact:true})).toBeVisible();
+ await page.screenshot({path:'../../.results/proposed-goal-plan.png',fullPage:true});
+});
+
 test('rejected response correction appears in history without claiming task completion',async({page})=>{
  await page.addInitScript(()=>{
   localStorage.removeItem('skyra-code.task-mode.v1');
@@ -26,6 +121,7 @@ async function openProject(page:any,suffix=''){
  await page.getByRole('button',{name:'Open project folder'}).click();
  await page.getByRole('button',{name:'Browse…',exact:true}).click();
  await page.getByRole('button',{name:'Open project',exact:true}).click();
+ await expect(page.getByRole('dialog')).not.toBeVisible();
  await expect(page.getByLabel('Task mode',{exact:true})).toHaveValue('chat');
 }
 test('ordinary project question needs no runner connection and survives reload',async({page})=>{

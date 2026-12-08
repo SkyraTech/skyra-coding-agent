@@ -70,7 +70,13 @@ export default function useWorkbench() {
     messageGeneration = useRef(0),
     loadedWindow = useRef(0);
   const selectedTask = useRef<string | null>(null);
-  const selection = useRef<{ project?: string; session?: string }>({});
+  const selection = useRef<{ project?: string; session?: string }>((() => {
+    try {
+      const raw = localStorage.getItem("skyra-code.selection.v1");
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return {};
+  })());
   current.current = { project, session };
   function restoreLocalDraft(p: string, id: string) {
     draftScope.current = { project: p, session: id, raw: null };
@@ -164,52 +170,58 @@ export default function useWorkbench() {
     window.addEventListener("resize", compact);
     return () => window.removeEventListener("resize", compact);
   }, []);
+  const refreshReadiness = async () => {
+    try {
+      const r = await readiness();
+      setReady(r.configured);
+      if (r.configured) {
+        try {
+          const p = catalog.projects(await transport.get("/v1/projects"));
+          setProjects(p);
+          setProject((prev) => {
+            if (prev && p.some((item) => item.id === prev)) return prev;
+            return p.find((item) => item.id === selection.current.project)?.id || p[0]?.id || "";
+          });
+        } catch {}
+      }
+    } catch {
+      setReady(false);
+    }
+  };
+
   useEffect(() => {
     let live = true;
-    void readiness()
-      .then(async (r) => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const probe = async () => {
+      try {
+        const r = await readiness();
         if (!live) return;
         setReady(r.configured);
         if (r.configured) {
-          const p = catalog.projects(await transport.get("/v1/projects"));
-          if (live) {
-            try {
-              const previous = catalog.object(
-                JSON.parse(
-                  localStorage.getItem("skyra-code.selection.v1") || "{}",
-                ),
-              );
-              selection.current = {
-                project:
-                  typeof previous.project === "string"
-                    ? previous.project
-                    : undefined,
-                session:
-                  typeof previous.session === "string"
-                    ? previous.session
-                    : undefined,
-              };
-            } catch {
-              /* Display preferences do not authorize work. */
+          try {
+            const p = catalog.projects(await transport.get("/v1/projects"));
+            if (live) {
+              setProjects(p);
+              setProject((prev) => {
+                if (prev && p.some((item) => item.id === prev)) return prev;
+                return p.find((item) => item.id === selection.current.project)?.id || p[0]?.id || "";
+              });
             }
-            setProjects(p);
-            setProject(
-              p.find((item) => item.id === selection.current.project)?.id ||
-                p[0]?.id ||
-                "",
-            );
-          }
+          } catch {}
         }
-      })
-      .catch((e) => {
-        if (live)
-          setError(e instanceof Error ? e.message : "Unable to connect");
-      })
-      .finally(() => {
-        if (live) setLoading(false);
-      });
+      } catch (e) {
+        if (live) setReady(false);
+      } finally {
+        if (live) {
+          setLoading(false);
+          timer = setTimeout(probe, 4000);
+        }
+      }
+    };
+    void probe();
     return () => {
       live = false;
+      if (timer) clearTimeout(timer);
     };
   }, []);
 
@@ -223,6 +235,7 @@ export default function useWorkbench() {
     if (current.current.project === id) {
       setData(parsed);
       setConnections(catalog.connections(c));
+      setError("");
     }
     return parsed;
   }
@@ -838,8 +851,10 @@ export default function useWorkbench() {
       setProject(id);
     },
     ready,
+    refreshReadiness,
     loading,
     error,
+    clearError: () => setError(""),
     notice,
     projects,
     project,

@@ -55,9 +55,65 @@
   color: light-dark(#52525b, #a1a1aa);
 }
 
-/* Skyra appearance foundation. Native controls follow the selected color scheme. */
-:root { color-scheme: light; --brand-accent: #2563eb; --canvas: #fff; --ink: #18181b; --neutral-border: #e4e4e7; --neutral-surface: #fafafa; font-family: var(--font-interface); color: var(--ink); background: var(--canvas); }
-:root[data-theme="dark"] { color-scheme: dark; --brand-accent: #60a5fa; --canvas: #000; --ink: #f4f4f5; --neutral-border: #27272a; --neutral-surface: #111; }
+/* Skyra Code — Premium AI Developer Workspace Design System Tokens (SKYRA-C-43) */
+:root {
+  color-scheme: light;
+  --brand-accent: #2563eb;
+  --brand-accent-hover: #1d4ed8;
+  --canvas: #f7f8fa;
+  --background: #f7f8fa;
+  --surface: #ffffff;
+  --surface-secondary: #f1f5f9;
+  --panel: #ffffff;
+  --ink: #1e293b;
+  --ink-secondary: #64748b;
+  --ink-muted: #94a3b8;
+  --border: #e2e8f0;
+  --border-subtle: #edf2f7;
+  --neutral-border: #e2e8f0;
+  --neutral-surface: #ffffff;
+  --neutral-elevated: #f8fafc;
+  --success: #059669;
+  --success-bg: #ecfdf5;
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --focus-ring: rgba(37, 99, 235, 0.2);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  font-family: var(--font-interface);
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand-accent: #3b82f6;
+  --brand-accent-hover: #60a5fa;
+  --canvas: #151a23;
+  --background: #151a23;
+  --surface: #202735;
+  --surface-secondary: #283242;
+  --panel: #202735;
+  --ink: #f1f5f9;
+  --ink-secondary: #94a3b8;
+  --ink-muted: #64748b;
+  --border: #2e384d;
+  --border-subtle: #242d3d;
+  --neutral-border: #2e384d;
+  --neutral-surface: #202735;
+  --neutral-elevated: #283242;
+  --success: #10b981;
+  --success-bg: rgba(16, 185, 129, 0.12);
+  --warning: #f59e0b;
+  --warning-bg: rgba(245, 158, 11, 0.12);
+  --danger: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --focus-ring: rgba(59, 130, 246, 0.3);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+}
 body, #root { background: var(--canvas); color: var(--ink); }
 button, input, select, textarea { font-family: inherit; }
 pre, code, kbd, .mono { font-family: var(--font-code); font-size: .9em; }

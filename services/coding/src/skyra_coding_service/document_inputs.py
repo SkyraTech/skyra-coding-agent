@@ -8,7 +8,7 @@ import hashlib
 from pathlib import PurePosixPath
 
 from jarvis_core import Denied
-from jarvis_core.store import encode
+from .canonical import encode
 from skyra_file_skills import LocalFiles, FileReadError
 from skyra_file_skills.document_agent import DocumentInput
 from .attachments import AttachmentStore, ID

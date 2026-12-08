@@ -8,7 +8,7 @@ export default function Settings({close,appearance,models,providers,project,init
   const content=useRef<HTMLDivElement>(null);
   const sections=[
     {id:'appearance',label:'Appearance',icon:'◐',description:'Choose the theme for your workspace.',body:appearance},
-    {id:'models',label:'Models',icon:'◇',description:'Choose models for chat and review model information.',body:models},
+    {id:'models',label:'AI Models',icon:'◇',description:'Configure cloud & local AI providers, session keys, and authorization.',body:models},
     {id:'providers',label:'Providers & keys',icon:'⌘',description:'Manage provider connections and protected key status.',body:providers},
     {id:'project',label:'Project access',icon:'▣',description:'Review the selected folder, runtime and execution permissions.',body:project},
     {id:'about',label:'About',icon:'ⓘ',description:'Skyra Code by Skyra Tech.',body:<><div className="settings-about"><span className="brand-mark" aria-hidden="true">&lt;/&gt;</span><div><h3>Skyra Code</h3><p>Built by Skyra Tech</p></div></div><details className="dependency-notices"><summary>Code highlighting licenses</summary><pre>{codeNotices}</pre></details></>},

@@ -167,3 +167,59 @@ Specialists: coding implements changes; research returns sourced findings; revie
 Every accepted goal has requirements, constraints, explicit deliverables and observable acceptance criteria. Missing non-critical details may become clearly labelled assumptions; missing authority or material business requirements require clarification. Success requires evidence for all required acceptance criteria. A model saying Done, a valid response, an existing file or a passed subset of tests is insufficient. Completion of document processing is separate from factual, visual and task-level acceptance.
 
 First business evaluation: meaningful skyra-e2e-suite backlog work through ordinary Skyra Code chat, independently reviewed. Then two additional useful internal projects with different architectures. Keep client projects out of initial autonomous development acceptance. Paid product launch follows independent reliability/security gates; subscriptions and advertising do not precede a useful coding agent.
+
+
+## 2026-11-05 — Failure-feedback requirements
+
+Failure feedback must support evidence-based correction proposals in chat. Bounded test locations are navigation hints; the agent must read current source, retain the distinction between snapshot and original source, and request existing owner review before any new execution. Failure observation alone never authorizes a retry or proves a root cause.
+
+
+## 2026-11-05 — Independently verified revision snapshots
+
+A reviewed correction may be verified in a new private copy of unchanged project source after the registered snapshot has a confirmed terminal run. Previous snapshots and evidence must remain intact. Each revised proposal still needs explicit owner approval, registered runtime permissions and independent tests; a revision is not an automatic retry.
+
+
+## 2026-11-05 — Reviewed project-file delivery
+
+Ordinary-chat coding proposals now support a separate owner-approved project-file delivery after snapshot tests pass. Approval must bind the exact tested change, current source baseline and destination registration. Delivery is distinct from verification, Git actions, deployment and overall project acceptance. Read-only agent observation must distinguish pending, delivered, cancelled and uncertain effects.
+
+
+## 2026-11-05 — Verified source-effect recovery
+
+Interrupted or failed source delivery now has an owner-reviewed recovery observation. The system may verify matching tested bytes or matching baseline bytes. It must not rewrite attempt history, replay/restore source files, guess an outcome for divergent files, or call baseline confirmation a successful delivery.
+
+
+### Bounded goal investigation (2026-11-05)
+Skyra Code now has an owner-approved investigation manager over saved same-chat plans. A phase reserves at most three chat rounds, four model calls per round (twelve total), with a ten-minute dispatch deadline. It preserves the original request and proposed acceptance checks. It stops for proposed-change review or a revised plan; it does not grant execution/source-write authority or mark acceptance verified. Inline desktop goal approval/control UX and the broader coding/review/testing goal loop remain pending.
+
+
+### Desktop goal controls (2026-11-05)
+Owners can now review a saved plan inline, use the model selected in chat, approve the existing bounded investigation allowance, and monitor/pause/resume/stop it. Switching chats leaves host work running and isolates composer blocking to the relevant chat. This remains investigation-only; source changes, native execution and independently verified acceptance use their separate review flows.
+
+
+### Goal verification evidence (2026-11-05)
+Goals now track the existing separately approved change-verification receipts. Owners can distinguish not-requested, pending, passed, failed, unavailable and unconfirmed snapshot evidence from source delivery. Snapshot success does not satisfy all goal acceptance criteria. Stopped or expired investigations retain their proposal/evidence links; reads never approve work, run commands, deliver source or restart model calls.
+
+
+### Owner-reviewed failure correction (2026-11-05)
+A goal with one confirmed failed verification can now investigate the failure within its existing remaining rounds and dispatch deadline. The owner reviews and explicitly consents; the original configured model receives the failed proposal and sanitized test findings. It can propose a correction, which still needs separate verification and source-delivery approval. This is a bounded reviewed loop, not unattended acceptance or a new model allowance.
+
+
+### Owner outcome acceptance (2026-11-05)
+Delivered coding goals can be closed by the owner after reviewing every original acceptance criterion. This records human acceptance, not independently verified goal completion. Test success alone, a model reply, or a proposed patch cannot close the goal. Read-only/report-only goals remain outside this acceptance path.
+
+
+### Native document rendering recovery (2026-11-05)
+The configured Windows DOCX-to-PDF path now passes real synthetic chat-tool conversion and styled two-page PDF/preview checks. Output remains original document content and requires appropriate access; successful rendering does not automatically claim visual approval or Microsoft Word layout equivalence.
+
+
+### Approved investigation recovery (2026-11-05)
+Approved bounded investigations recover missed completion callbacks and undispatched planned turns while the host and PC are running, including after host restart within the original dispatch deadline. This recovery does not authorize failed-verification continuation, native tests, source writes or owner acceptance. Uncertain generating requests remain blocked for review.
+
+
+### Owner-approved automatic failure investigation (2026-11-05)
+An owner can opt into automatic failure investigation for a single approved goal. After a confirmed snapshot-verification failure, the host may investigate and propose a correction using the original model and remaining allowance. This grants zero additional calls and no test execution, source delivery or goal acceptance. Revocation is final for that goal; manually reviewing existing proposals remains possible.
+
+
+### Scoped correction verification (2026-11-06)
+An owner may grant automatic private-snapshot checking for correction proposals in one existing goal, after a confirmed failed verification establishes the trusted test profile. This requires Full access for the registered workspace and a running registered worker. The supervisor queues the existing four-step workflow; it does not create another executor. No source delivery, additional model calls or whole-goal acceptance is granted. Current scope is one proposal per correction round, at most two future proposals.

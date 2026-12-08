@@ -57,7 +57,8 @@ function list(value: unknown, max = 200): unknown[] {
   return value;
 }
 export function projects(value: unknown): Project[] {
-  return list(object(value).projects, 10000).map((v) => {
+  const rawList = Array.isArray(value) ? value : object(value).projects;
+  return list(rawList, 10000).map((v) => {
     const p = object(v);
     return { id: identity(p.id), name: text(p.name) };
   });

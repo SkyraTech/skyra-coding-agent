@@ -159,6 +159,144 @@ class DelegationTests(unittest.TestCase):
         history = self.call('GET', f'/v1/conversations/{self.session}/coding-history', token='owner-token').json()
         self.assertEqual(job['id'], history['jobs'][0]['id'])
 
+    def test_jarvis_auto_route_completes_one_verified_job_after_quota_failure(self):
+        from types import SimpleNamespace
+        from skyra_coding_service.provider_routing import ProjectAutoProvider, ProviderCandidate
+
+        primary_contexts = []
+
+        def quota(system, context, schema):
+            primary_contexts.append(context)
+            error = RuntimeError('Synthetic quota failure')
+            error.status_code = 429
+            raise error
+
+        def candidate(provider, account, complete):
+            binding = SimpleNamespace(
+                provider=provider, model='synthetic', binding_id=account,
+                binding_sha256=account, timeout=30, max_output_tokens=4096,
+                check_scope=lambda actor, project: None, complete=complete,
+            )
+            return ProviderCandidate(binding, account)
+
+        route = ProjectAutoProvider('owner', self.project, [
+            candidate('primary', 'first', quota),
+            candidate('backup', 'second', self.provider.complete),
+        ])
+        alias = 'catalogue_auto_' + route.binding_sha256
+        self.runtime.providers[alias] = route
+        connection = self.approve(template={**self.template, 'provider': 'auto'})
+        self.assertEqual(connection['template']['provider'], alias)
+        command_path = f'/v1/conversations/{self.session}/coding-commands'
+        command = {'connection_id': connection['id'], 'goal': 'Make answer return 42',
+                   'request_id': 'auto-goal'}
+        response = self.call('POST', command_path, command)
+        self.assertEqual(response.status_code, 201, response.text)
+        task = response.json()['task']
+        self.assertEqual(task['origin'], 'jarvis')
+        job = self.drive(task['task_id'], 'waiting_review')
+        proposal = self.runtime.get(self.core, 'owner', job['proposal'])
+        review = {'context_sha256': proposal['context_sha256'], 'response_sha256': checksum(proposal['response'])}
+        accepted = self.call('POST', f"/v1/build-jobs/{job['id']}/accept-proposal", review, 'owner-token')
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        completed = self.drive(job['id'], 'completed')
+        self.assertIsNotNone(completed['run'])
+        self.assertEqual(len(primary_contexts), 1)
+        self.assertEqual(self.provider.calls, 1)
+        self.assertEqual(self.call('POST', command_path, command).json()['task']['task_id'], task['task_id'])
+        self.assertIn('return 42', self.workspace.read('app.py')['content'])
+        self.assertIn('return 41', (self.source / 'app.py').read_text())
+
+    def test_auto_candidate_uses_next_window_from_same_connection(self):
+        from jarvis_runtime.responses import ProviderResponseValidationError
+
+        complete = self.provider.complete
+        attempts = []
+        def generate(system, context, schema):
+            attempts.append(json.loads(context))
+            if len(attempts) == 1:
+                raise ProviderResponseValidationError('Candidate TypeScript syntax check failed')
+            return complete(system, context, schema)
+
+        self.provider.complete = generate
+        alias = 'catalogue_auto_fixture'
+        self.runtime.providers[alias] = self.provider
+        connection = self.approve(template={**self.template, 'provider': alias})
+        task = self.submit(connection).json()
+        job = self.drive(task['task_id'], 'waiting_review')
+        self.assertEqual(task['task_id'], job['id'])
+        self.assertEqual(2, job['calls'])
+        self.assertEqual(job['cycles'][0]['baseline_task'], job['cycles'][1]['baseline_task'])
+        self.assertEqual('candidate_typescript_syntax',
+                         attempts[-1]['diagnostics']['generation_retry']['validation_failure'])
+        row = self.core.db.execute('SELECT reserved_calls FROM coding_connections WHERE id=?',
+                                   (connection['id'],)).fetchone()
+        self.assertEqual(2, row['reserved_calls'])
+        self.assertEqual([], self.workspace.diff()['changes'])
+
+    def test_auto_failed_retest_continues_in_next_window(self):
+        self.provider.answers = (43, 42)
+        alias = 'catalogue_auto_fixture'
+        self.runtime.providers[alias] = self.provider
+        connection = self.approve(template={**self.template, 'provider': alias, 'auto_accept': True})
+        response = self.submit(connection)
+        self.assertEqual(201, response.status_code, response.text)
+        identity = response.json()['task_id']
+        job = self.drive(identity, 'completed')
+        self.assertEqual(2, job['calls'])
+        self.assertEqual('failed_retest', job['cycles'][0]['state'])
+        self.assertEqual('completed', job['cycles'][1]['state'])
+        self.assertIn('return 42', self.workspace.read('app.py')['content'])
+        self.assertIn('return 41', (self.source / 'app.py').read_text())
+
+    def test_auto_output_checkpoint_is_visible_in_delegated_task(self):
+        from jarvis_runtime.responses import IncompleteResponse
+
+        def generate(*args):
+            raise IncompleteResponse(output_limited=True)
+
+        self.provider.complete = generate
+        alias = 'catalogue_auto_fixture'
+        self.runtime.providers[alias] = self.provider
+        connection = self.approve(template={**self.template, 'provider': alias}, total_calls=1)
+        task = self.submit(connection).json()
+        self.drive(task['task_id'], 'budget_limited')
+        status = self.call('GET', '/v1/coding-tasks/' + task['task_id']).json()
+        self.assertEqual('candidate_output_checkpoint', status['checkpoint_reason'])
+        self.assertEqual('budget_limited', status['state'])
+        self.assertEqual([], self.workspace.diff()['changes'])
+
+    def test_auto_truncated_candidate_continues_in_next_window(self):
+        from jarvis_runtime.responses import IncompleteResponse
+
+        complete = self.provider.complete
+        attempts = []
+
+        def generate(system, context, schema):
+            attempts.append(json.loads(context))
+            if len(attempts) == 1:
+                raise IncompleteResponse(output_limited=True)
+            return complete(system, context, schema)
+
+        self.provider.complete = generate
+        alias = 'catalogue_auto_fixture'
+        self.runtime.providers[alias] = self.provider
+        connection = self.approve(template={**self.template, 'provider': alias})
+        response = self.submit(connection)
+        self.assertEqual(201, response.status_code, response.text)
+        task_id = response.json()['task_id']
+        job = self.drive(task_id, 'waiting_review')
+        self.assertEqual(task_id, job['id'])
+        self.assertEqual(2, len(attempts))
+        self.assertEqual(job['cycles'][0]['baseline_task'], job['cycles'][1]['baseline_task'])
+        retry = attempts[-1]['diagnostics']['generation_retry']
+        self.assertEqual('provider_output_limit', retry['failure'])
+        self.assertIn('small disjoint edits', retry['correction_guidance'])
+        row = self.core.db.execute('SELECT reserved_calls FROM coding_connections WHERE id=?',
+                                   (connection['id'],)).fetchone()
+        self.assertEqual(2, row['reserved_calls'])
+        self.assertEqual([], self.workspace.diff()['changes'])
+
     def test_revoke_after_completed_work_succeeds_and_preserves_history_and_reservations(self):
         self.template['auto_accept'] = True
         connection = self.approve()
@@ -397,6 +535,7 @@ class DelegationTests(unittest.TestCase):
         self.core.db.execute('DROP TABLE IF EXISTS coding_chat_requests')
         self.core.db.execute('DROP TABLE IF EXISTS coding_chat_metadata')
         self.core.db.execute('DROP INDEX IF EXISTS messages_conversation_page')
+        self.core.db.execute('DROP TABLE IF EXISTS chat_attachments')
         self.core.db.execute('PRAGMA user_version=15')
         self.core.close(); self.core = Core(self.database)
         self.assertEqual(21, self.core.db.execute('PRAGMA user_version').fetchone()[0])

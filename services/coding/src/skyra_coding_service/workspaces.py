@@ -8,7 +8,21 @@ import os
 from pathlib import Path
 import stat
 
-from jarvis_core.store import Conflict, Denied, encode
+try:
+    from jarvis_core.store import Conflict as JarvisConflict, Denied as JarvisDenied
+except ImportError:
+    JarvisConflict = None
+    JarvisDenied = None
+
+from .canonical import encode
+from .errors import Conflict as LocalConflict, Denied as LocalDenied
+from .store.coding_store import CodingStore
+
+
+def _exceptions(core):
+    if isinstance(core, CodingStore):
+        return LocalConflict, LocalDenied
+    return (JarvisConflict or LocalConflict), (JarvisDenied or LocalDenied)
 
 
 def _directory(value):
@@ -32,6 +46,7 @@ def _directory(value):
 
 
 def preview(core, caller, directory, name):
+    Conflict, Denied = _exceptions(core)
     if caller.role != 'controller':
         raise Denied('Workspace onboarding requires the owner controller')
     if type(name) is not str or not 1 <= len(name.strip()) <= 256:
@@ -50,7 +65,7 @@ def preview(core, caller, directory, name):
     if row and row['identity'] != encode(identity):
         raise Conflict('Registered directory identity changed; host review required')
     existing = row['project'] if row else None
-    if not row:
+    if not row and not isinstance(core, CodingStore):
         # Preserve history for host-admitted projects predating this catalogue.
         # Read only stored registration metadata, not any source files.
         registrations = core.db.execute("SELECT r.project,json_extract(r.config,'$.source_directory') AS directory FROM scaffold_registrations r JOIN projects p ON p.id=r.project WHERE p.owner=? AND json_extract(r.config,'$.kind')='existing-project'", (caller.actor,)).fetchall()
@@ -69,6 +84,7 @@ def preview(core, caller, directory, name):
 
 
 def register(core, caller, directory, name, expected_sha256, request_id, open_chat=False):
+    Conflict, Denied = _exceptions(core)
     if caller.role != 'controller':
         raise Denied('Workspace onboarding requires the owner controller')
     if type(request_id) is not str or not 1 <= len(request_id) <= 256:
@@ -96,27 +112,50 @@ def register(core, caller, directory, name, expected_sha256, request_id, open_ch
             raise Conflict('Review the current project directory before registration')
         created = review['existing_project'] is None
         project = review['existing_project'] or core.create_project(caller.actor, review['plan']['name'])
-        if not core.db.execute('SELECT 1 FROM coding_workspaces WHERE project=?', (project,)).fetchone():
-            core.db.execute('INSERT INTO coding_workspaces VALUES(?,?,?,?,?)',
-                            (project, caller.actor, review['plan']['directory'],
-                             encode(review['plan']['identity']), core.clock()))
-            core._event(project, 'workspace.registered', project)
+        if isinstance(core, CodingStore):
+            try:
+                core.get_workspace(caller.actor, project)
+            except (LocalConflict, JarvisConflict):
+                core.register_workspace(caller.actor, project, review['plan']['directory'],
+                                        encode(review['plan']['identity']), request_id=None,
+                                        digest=expected_sha256)
+        else:
+            if not core.db.execute('SELECT 1 FROM coding_workspaces WHERE project=?', (project,)).fetchone():
+                core.db.execute('INSERT INTO coding_workspaces VALUES(?,?,?,?,?)',
+                                (project, caller.actor, review['plan']['directory'],
+                                 encode(review['plan']['identity']), core.clock()))
+                core._event(project, 'workspace.registered', project)
         core.db.execute('INSERT INTO coding_workspace_requests VALUES(?,?,?,?)',
                         (caller.actor, request_id, expected_sha256, project))
         return receipt(project, created)
 
 
 def get(core, caller, project):
+    Conflict, Denied = _exceptions(core)
     if caller.role != 'controller':
         raise Denied('Workspace metadata requires the owner controller')
-    core._owned(caller.actor, project)
-    row = core.db.execute('SELECT directory,identity FROM coding_workspaces WHERE project=?', (project,)).fetchone()
-    if not row:
-        return {'workspace': None}
-    try:
-        _, identity = _directory(row['directory'])
-        available = encode(identity) == row['identity']
-    except (OSError, ValueError):
-        available = False
-    return {'workspace': {'directory': row['directory'], 'available': available,
-                          'execution_enabled': False, 'source_access_granted': False}}
+    if isinstance(core, CodingStore):
+        core.verify_project_ownership(caller.actor, project)
+        try:
+            ws = core.get_workspace(caller.actor, project)
+        except (LocalConflict, JarvisConflict):
+            return {'workspace': None}
+        try:
+            _, identity = _directory(ws['directory'])
+            available = encode(identity) == ws['identity']
+        except (OSError, ValueError):
+            available = False
+        return {'workspace': {'directory': ws['directory'], 'available': available,
+                              'execution_enabled': False, 'source_access_granted': False}}
+    else:
+        core._owned(caller.actor, project)
+        row = core.db.execute('SELECT directory,identity FROM coding_workspaces WHERE project=?', (project,)).fetchone()
+        if not row:
+            return {'workspace': None}
+        try:
+            _, identity = _directory(row['directory'])
+            available = encode(identity) == row['identity']
+        except (OSError, ValueError):
+            available = False
+        return {'workspace': {'directory': row['directory'], 'available': available,
+                              'execution_enabled': False, 'source_access_granted': False}}

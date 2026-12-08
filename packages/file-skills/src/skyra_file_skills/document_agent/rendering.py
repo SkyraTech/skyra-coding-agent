@@ -66,7 +66,9 @@ class LibreOfficeRenderer:
         try:
             result=subprocess.run([str(self.python),'-I','-m','skyra_file_skills.document_agent.render_worker'],input=payload,
                 stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=60,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
-                env={key:value for key,value in os.environ.items() if key.upper() in {'SYSTEMROOT','WINDIR','TEMP','TMP','PATH'}})
+                # Office needs Windows profile locations even with an isolated
+                # UserInstallation. Never inherit provider keys or arbitrary env.
+                env={key:value for key,value in os.environ.items() if key.upper() in {'SYSTEMROOT','WINDIR','TEMP','TMP','PATH','USERPROFILE','APPDATA','LOCALAPPDATA'}})
             if result.returncode:
                 from .render_worker import ERROR_CODES
                 code='renderer_process_failed'

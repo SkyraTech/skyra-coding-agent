@@ -8,6 +8,7 @@ import sqlite3
 
 from fastapi import HTTPException, Query, Request
 from jarvis_core import Core, Conflict, Denied
+from .errors import Denied as CodingDenied, Conflict as CodingConflict
 from skyra_file_skills.document_agent import DocumentAgentError
 from .attachments import ID
 from .document_chats import ConversationDocuments
@@ -26,9 +27,9 @@ def install_document_routes(app, database, documents):
         try:
             with closing(Core(database)) as core:
                 return operation(core, caller.actor)
-        except Denied:
+        except (CodingDenied, Denied):
             raise HTTPException(403, 'Conversation document unavailable') from None
-        except Conflict:
+        except (CodingConflict, Conflict):
             raise HTTPException(409, 'Document identity changed') from None
         except ValueError:
             raise HTTPException(400, 'Invalid document request') from None

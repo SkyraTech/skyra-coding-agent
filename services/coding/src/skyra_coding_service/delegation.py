@@ -27,6 +27,9 @@ class DelegationService:
         if delegate.role not in {'coding_agent', 'controller'} or delegate.actor != caller.actor or (delegate.role != 'controller' and project not in delegate.projects):
             raise self.denied('Delegate must have the same owner and project scope')
         cfg = dict(template)
+        if cfg['provider'] == 'auto':
+            from .goal_runs import resolve_goal_provider
+            cfg['provider'] = resolve_goal_provider(self.builds.runtime, caller.actor, project, None)
         if (cfg['allow_model_calls'] is not True or cfg['conversation'] is not None
                 or cfg['start_at'] is not None or cfg['max_calls'] > total_calls
                 or type(cfg['auto_accept']) is not bool):
@@ -156,6 +159,9 @@ class DelegationService:
                 'project_id': connection['project'], 'session_id': row['conversation'], 'origin': row['origin'],
                 'state': job['state'], 'phase': job['phase'], 'calls': job['calls'], 'steps': job['steps'],
                 'control': job['control'], 'deadline': job['deadline'], 'proposal_id': job['proposal'], 'run_id': job['run'],
+                **({'checkpoint_reason': job['summary']['reason']} if job['state']=='budget_limited'
+                   and (job.get('summary') or {}).get('reason') in {
+                       'candidate_output_checkpoint','candidate_validation_checkpoint'} else {}),
                 **({'diagnostics': self._observation(core, caller, connection, job)} if observe else {})}
 
     def _observation(self, core, caller, connection, job):

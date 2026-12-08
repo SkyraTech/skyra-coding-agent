@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import threading
 
-from jarvis_core.store import Conflict, Denied, encode
+from jarvis_core.store import Conflict, Denied
+from .canonical import encode
 from .workspaces import _directory
 
 

@@ -4,6 +4,7 @@ import sqlite3
 from fastapi import HTTPException, Request, Query
 from pydantic import BaseModel, ConfigDict, Field
 from jarvis_core import Core, Denied, Conflict
+from .errors import Denied as CodingDenied, Conflict as CodingConflict
 from .attachments import AttachmentStore
 from .attachment_cleanup import AttachmentCleanup
 
@@ -38,8 +39,8 @@ def install_attachments(app,database):
                 core.conversation_project(caller.actor,conversation)
                 result=operation(AttachmentStore(core),caller.actor)
                 return {'attachment':result} if envelope else result
-        except Denied:raise HTTPException(403,'Attachment unavailable') from None
-        except Conflict:raise HTTPException(409,'Attachment state changed; reconcile the original upload') from None
+        except (CodingDenied, Denied):raise HTTPException(403,'Attachment unavailable') from None
+        except (CodingConflict, Conflict):raise HTTPException(409,'Attachment state changed; reconcile the original upload') from None
         except ValueError:raise HTTPException(400,'Invalid or unsupported attachment') from None
         except (OSError,sqlite3.Error):raise HTTPException(503,'Local attachment storage unavailable; original upload is preserved') from None
 

@@ -28,8 +28,12 @@ class ConversationCodingDispatcher:
         with core.transaction():
             core.conversation_project(caller.actor, conversation)
             # A durable withdrawal closes even a delayed/retried submission.
-            if core.db.execute('SELECT 1 FROM messages WHERE conversation=? AND request_id=?',
-                               (conversation, 'coding-withdrawn:' + key)).fetchone():
+            if hasattr(core, 'get_message_by_request_id'):
+                withdrawn = core.get_message_by_request_id(caller.actor, conversation, 'coding-withdrawn:' + key)
+            else:
+                withdrawn = core.db.execute('SELECT 1 FROM messages WHERE conversation=? AND request_id=?',
+                                            (conversation, 'coding-withdrawn:' + key)).fetchone()
+            if withdrawn:
                 self.service._row(core, caller, connection)
                 raise self.service.conflict('Conversation request withdrawn')
             task = self.service.submit(core, caller, connection, goal, conversation,
@@ -61,8 +65,11 @@ class ConversationCodingDispatcher:
             self._bound(core, caller, conversation, task)
             ids = []
             for prefix in ('coding-request:', 'coding-receipt:'):
-                row = core.db.execute('SELECT id FROM messages WHERE conversation=? AND request_id=?',
-                                      (conversation, prefix + key)).fetchone()
+                if hasattr(core, 'get_message_by_request_id'):
+                    row = core.get_message_by_request_id(caller.actor, conversation, prefix + key)
+                else:
+                    row = core.db.execute('SELECT id FROM messages WHERE conversation=? AND request_id=?',
+                                          (conversation, prefix + key)).fetchone()
                 if row is None:
                     raise self.service.conflict('Conversation receipt missing; reconcile task history')
                 ids.append(row['id'])

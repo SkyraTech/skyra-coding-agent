@@ -3,7 +3,8 @@ from dataclasses import asdict
 import hashlib
 import json
 
-from jarvis_core.store import Conflict, Denied, encode
+from jarvis_core.store import Conflict, Denied
+from .canonical import encode
 
 
 class OwnerSetup:

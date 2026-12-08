@@ -177,6 +177,7 @@ class WorkspaceTests(unittest.TestCase):
             core.db.execute('DROP TABLE coding_workspace_requests')
             core.db.execute('DROP TABLE IF EXISTS coding_chat_requests')
             core.db.execute('DROP TABLE IF EXISTS coding_chat_metadata')
+            core.db.execute('DROP TABLE IF EXISTS chat_attachments')
             core.db.execute('DROP INDEX IF EXISTS messages_conversation_page')
             core.db.execute('PRAGMA user_version=16')
         with closing(Core(self.database)) as core:
@@ -208,6 +209,233 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual('def answer():\n    return 1\n', (fixture.source / 'app.py').read_text())
         finally:
             fixture.doCleanups()
+
+
+class WorkspaceCodingStoreIntegrationTests(unittest.TestCase):
+    """Isolated integration tests verifying workspaces.py against CodingStore.
+
+    Validates that the existing workspace consumer operates safely and correctly
+    against the independent CodingStore foundation without depending on Jarvis Core,
+    while enforcing physical host admission, idempotency, and local exception contracts.
+    """
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.folder = self.root / 'My project'
+        self.folder.mkdir()
+        (self.folder / 'secret.env').write_text('never read this', encoding='utf-8')
+        self.database = self.root / 'coding.sqlite'
+        from skyra_coding_service.store.coding_store import CodingStore
+        self.store = CodingStore(self.database)
+        from types import SimpleNamespace
+        self.owner = SimpleNamespace(actor='owner', role='controller')
+        self.other = SimpleNamespace(actor='other', role='controller')
+        self.agent = SimpleNamespace(actor='owner', role='coding_agent')
+        from skyra_coding_service import workspaces
+        self.workspaces = workspaces
+        from skyra_coding_service.errors import Conflict as LocalConflict, Denied as LocalDenied
+        self.LocalConflict = LocalConflict
+        self.LocalDenied = LocalDenied
+
+    def tearDown(self):
+        self.store.close()
+        self.temp.cleanup()
+
+    def test_authorized_project_creation_and_workspace_registration(self):
+        review = self.workspaces.preview(self.store, self.owner, str(self.folder), 'My project')
+        self.assertNotIn('never read this', str(review))
+        self.assertIsNone(review['existing_project'])
+        self.assertEqual(64, len(review['sha256']))
+        self.assertEqual(os.path.normcase(str(self.folder)), review['plan']['directory'])
+
+        result = self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                         review['sha256'], 'req-initial', open_chat=False)
+        self.assertTrue(result['created'])
+        self.assertFalse(result['execution_enabled'])
+        project_id = result['project_id']
+        self.assertEqual(32, len(project_id))
+
+        # Durable record verification in CodingStore
+        self.assertEqual(1, len(self.store.projects('owner')))
+        self.assertEqual('read_only', self.store.verify_project_ownership('owner', project_id)['mode'])
+        ws = self.store.get_workspace('owner', project_id)
+        self.assertEqual(os.path.normcase(str(self.folder)), ws['directory'])
+
+        # Consumer get verification
+        meta = self.workspaces.get(self.store, self.owner, project_id)['workspace']
+        self.assertTrue(meta['available'])
+        self.assertFalse(meta['execution_enabled'])
+        self.assertFalse(meta['source_access_granted'])
+        self.assertEqual(os.path.normcase(str(self.folder)), meta['directory'])
+
+    def test_repeated_registration_same_request_id_is_idempotent(self):
+        review = self.workspaces.preview(self.store, self.owner, str(self.folder), 'My project')
+        first = self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                        review['sha256'], 'idemp-req-1')
+        self.assertTrue(first['created'])
+
+        # Second call with same request_id returns existing project with created=False
+        second = self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                         review['sha256'], 'idemp-req-1')
+        self.assertFalse(second['created'])
+        self.assertEqual(first['project_id'], second['project_id'])
+
+        # Only 1 project created in store
+        self.assertEqual(1, len(self.store.projects('owner')))
+
+    def test_reused_request_id_with_different_digest_raises_conflict(self):
+        review = self.workspaces.preview(self.store, self.owner, str(self.folder), 'My project')
+        self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                review['sha256'], 'conflict-req')
+
+        # Tampered digest with same request_id raises LocalConflict
+        with self.assertRaises(self.LocalConflict) as ctx:
+            self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                    '0' * 64, 'conflict-req')
+        self.assertIn('already used for another review', str(ctx.exception))
+
+    def test_stale_preview_digest_raises_conflict(self):
+        with self.assertRaises(self.LocalConflict) as ctx:
+            self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                    'f' * 64, 'stale-req')
+        self.assertIn('Review the current project directory before registration', str(ctx.exception))
+
+    def test_directory_bound_to_another_project_raises_conflict(self):
+        review = self.workspaces.preview(self.store, self.owner, str(self.folder), 'My project')
+        first = self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                        review['sha256'], 'req-p1')
+        p2 = self.store.create_project('owner', 'Second Project')
+        from skyra_coding_service.canonical import encode
+        with self.assertRaises(self.LocalConflict) as ctx:
+            self.store.register_workspace('owner', p2, str(self.folder),
+                                          encode(review['plan']['identity']))
+        self.assertIn('already registered to another project', str(ctx.exception))
+
+    def test_same_project_bound_to_another_directory_raises_conflict(self):
+        review = self.workspaces.preview(self.store, self.owner, str(self.folder), 'My project')
+        first = self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                        review['sha256'], 'req-p1')
+        second_folder = self.root / 'Second Folder'
+        second_folder.mkdir()
+        review2 = self.workspaces.preview(self.store, self.owner, str(second_folder), 'Second')
+
+        from skyra_coding_service.canonical import encode
+        with self.assertRaises(self.LocalConflict) as ctx:
+            self.store.register_workspace('owner', first['project_id'], str(second_folder),
+                                          encode(review2['plan']['identity']))
+        self.assertIn('already has another folder binding', str(ctx.exception))
+
+    def test_replaced_directory_reported_unavailable_and_preview_conflicts(self):
+        review = self.workspaces.preview(self.store, self.owner, str(self.folder), 'My project')
+        res = self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                      review['sha256'], 'req-replace')
+        project_id = res['project_id']
+
+        # Replace directory on physical filesystem (inode changes)
+        self.folder.rename(self.root / 'old_folder')
+        self.folder.mkdir()
+
+        meta = self.workspaces.get(self.store, self.owner, project_id)['workspace']
+        self.assertFalse(meta['available'])
+
+        with self.assertRaises(self.LocalConflict) as ctx:
+            self.workspaces.preview(self.store, self.owner, str(self.folder), 'My project')
+        self.assertIn('identity changed', str(ctx.exception))
+
+    def test_cross_owner_preview_and_lookup_denied(self):
+        review = self.workspaces.preview(self.store, self.owner, str(self.folder), 'My project')
+        res = self.workspaces.register(self.store, self.owner, str(self.folder), 'My project',
+                                      review['sha256'], 'req-owner')
+        project_id = res['project_id']
+
+        # Other caller previewing same directory
+        with self.assertRaises(self.LocalDenied) as ctx:
+            self.workspaces.preview(self.store, self.other, str(self.folder), 'Other Project')
+        self.assertIn('already registered to another owner', str(ctx.exception))
+
+        # Other caller getting workspace metadata for project
+        with self.assertRaises(self.LocalDenied):
+            self.workspaces.get(self.store, self.other, project_id)
+
+    def test_controller_role_required(self):
+        with self.assertRaises(self.LocalDenied):
+            self.workspaces.preview(self.store, self.agent, str(self.folder), 'Agent')
+        with self.assertRaises(self.LocalDenied):
+            self.workspaces.register(self.store, self.agent, str(self.folder), 'Agent', '0'*64, 'r1')
+        with self.assertRaises(self.LocalDenied):
+            self.workspaces.get(self.store, self.agent, 'any-proj')
+
+    def test_host_filesystem_boundary_enforcement(self):
+        # Relative path
+        with self.assertRaises(ValueError):
+            self.workspaces.preview(self.store, self.owner, 'relative/path', 'Rel')
+        # Missing directory
+        with self.assertRaises(self.LocalConflict):
+            self.workspaces.preview(self.store, self.owner, str(self.root / 'nonexistent'), 'Missing')
+        # Path traversal
+        with self.assertRaises(ValueError):
+            self.workspaces.preview(self.store, self.owner, str(self.folder / '..'), 'Traversal')
+        # Drive root or anchor
+        with self.assertRaises(ValueError):
+            self.workspaces.preview(self.store, self.owner, str(Path(self.root.anchor)), 'Root')
+        # User home
+        with self.assertRaises(ValueError):
+            self.workspaces.preview(self.store, self.owner, str(Path.home()), 'Home')
+
+    def test_open_chat_creates_linked_conversation_idempotently(self):
+        review = self.workspaces.preview(self.store, self.owner, str(self.folder), 'Chat Project')
+        res1 = self.workspaces.register(self.store, self.owner, str(self.folder), 'Chat Project',
+                                       review['sha256'], 'chat-intent', open_chat=True)
+        self.assertTrue(res1['created'])
+        self.assertIn('conversation_id', res1)
+        conv1 = res1['conversation_id']
+        self.assertEqual(32, len(conv1))
+
+        # Conversation exists in CodingStore bound to project
+        convs = self.store.conversations('owner', res1['project_id'])
+        self.assertEqual(1, len(convs))
+        self.assertEqual(conv1, convs[0]['id'])
+
+        # Repeated call with same request_id returns identical conversation_id
+        res2 = self.workspaces.register(self.store, self.owner, str(self.folder), 'Chat Project',
+                                       review['sha256'], 'chat-intent', open_chat=True)
+        self.assertFalse(res2['created'])
+        self.assertEqual(conv1, res2['conversation_id'])
+
+    def test_transaction_rollback_leaves_zero_orphan_records(self):
+        review = self.workspaces.preview(self.store, self.owner, str(self.folder), 'Rollback Test')
+        original_event = self.store._event
+
+        def failing_event(project, kind, subject):
+            original_event(project, kind, subject)
+            if kind == 'workspace.registered':
+                raise RuntimeError('Simulated database failure during registration')
+
+        with patch.object(self.store, '_event', side_effect=failing_event):
+            with self.assertRaises(RuntimeError):
+                self.workspaces.register(self.store, self.owner, str(self.folder), 'Rollback Test',
+                                        review['sha256'], 'atomic-req')
+
+        # Verify all tables rolled back atomically: zero partial or orphan records
+        for table in ['projects', 'events', 'coding_workspaces', 'coding_workspace_requests']:
+            count = self.store.db.execute(f'SELECT count(*) FROM {table}').fetchone()[0]
+            self.assertEqual(0, count, f'Table {table} contained {count} orphan records after rollback')
+
+    def test_unregistered_project_get_returns_none(self):
+        p = self.store.create_project('owner', 'No WS Project')
+        res = self.workspaces.get(self.store, self.owner, p)
+        self.assertIsNone(res['workspace'])
+
+    def test_exception_type_characterization(self):
+        # CodingStore path raises local Coding Agent exceptions (inheriting standard Python errors)
+        with self.assertRaises(self.LocalDenied) as ctx_denied:
+            self.workspaces.preview(self.store, self.agent, str(self.folder), 'Test')
+        self.assertIsInstance(ctx_denied.exception, PermissionError)
+
+        with self.assertRaises(self.LocalConflict) as ctx_conflict:
+            self.workspaces.preview(self.store, self.owner, str(self.root / 'missing'), 'Test')
+        self.assertIsInstance(ctx_conflict.exception, ValueError)
 
 
 if __name__ == '__main__':

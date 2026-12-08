@@ -3,6 +3,21 @@ import hashlib
 import json
 import unicodedata
 
+try:
+    from jarvis_core import Conflict as JarvisConflict, Denied as JarvisDenied
+except ImportError:
+    JarvisConflict = None
+    JarvisDenied = None
+
+from .errors import Conflict as LocalConflict, Denied as LocalDenied
+from .store.coding_store import CodingStore
+
+
+def _exceptions(core):
+    if isinstance(core, CodingStore):
+        return LocalConflict, LocalDenied
+    return (JarvisConflict or LocalConflict), (JarvisDenied or LocalDenied)
+
 
 def title(value):
     value = ''.join(char for char in value if not unicodedata.category(char).startswith('C') or char.isspace())
@@ -25,6 +40,8 @@ def catalog(core, actor, project, search='', archived=False, limit=50):
     if (not isinstance(search, str) or len(search) > 120 or type(archived) is not bool
             or type(limit) is not int or not 1 <= limit <= 100):
         raise ValueError('Bounded chat search required')
+    if isinstance(core, CodingStore):
+        return core.list_chats(actor, project, search=search, archived=archived, limit=limit)
     core.db.execute('SAVEPOINT coding_chat_catalog')
     try:
         return _catalog(core, actor, project, search, archived, limit)
@@ -54,6 +71,9 @@ def _catalog(core, actor, project, search, archived, limit):
 
 
 def update(core, actor, conversation, request_id, expected_revision, **changes):
+    Conflict, Denied = _exceptions(core)
+    if isinstance(core, CodingStore):
+        return core.update_chat_metadata(actor, conversation, request_id, expected_revision, **changes)
     if (not isinstance(request_id, str) or not 1 <= len(request_id) <= 128
             or type(expected_revision) is not int or not 0 <= expected_revision <= 9007199254740991
             or not changes or not set(changes) <= {'title', 'pinned', 'archived'}):
@@ -74,12 +94,10 @@ def update(core, actor, conversation, request_id, expected_revision, **changes):
                                 (conversation, request_id)).fetchone()
         if prior:
             if prior['digest'] != digest:
-                from jarvis_core import Conflict
                 raise Conflict('Chat request identity reused')
             return json.loads(prior['result'])
         current = _chat(core, conversation)
         if current['revision'] != expected_revision:
-            from jarvis_core import Conflict
             raise Conflict('Chat changed; refresh before editing')
         stored = core.db.execute('SELECT title FROM coding_chat_metadata WHERE conversation=?', (conversation,)).fetchone()
         values = dict(title=stored['title'] if stored else None, pinned=current['pinned'], archived=current['archived'])
@@ -95,8 +113,10 @@ def update(core, actor, conversation, request_id, expected_revision, **changes):
 
 
 def info(core, actor, project, conversation):
+    Conflict, Denied = _exceptions(core)
+    if isinstance(core, CodingStore):
+        return core.get_chat_info(actor, project, conversation)
     core._owned(actor, project)
     if core.conversation_project(actor, conversation) != project:
-        from jarvis_core import Denied
         raise Denied('Chat outside project')
     return {'project_id': project, 'chat': _chat(core, conversation)}

@@ -1,13 +1,27 @@
 """Normal project chat reuses canonical model turns; never invokes the build runner."""
-from jarvis_core import Denied
-from jarvis_core.store import encode
+try:
+    from jarvis_core import Denied as JarvisDenied, Conflict as JarvisConflict
+except ImportError:
+    JarvisDenied = None
+    JarvisConflict = None
+
+from .errors import Denied as LocalDenied, Conflict as LocalConflict
+from .store.coding_store import CodingStore
+
+
+def _exceptions(core):
+    if isinstance(core, CodingStore):
+        return LocalConflict, LocalDenied
+    return (JarvisConflict or LocalConflict), (JarvisDenied or LocalDenied)
+
+
+from .canonical import checksum, encode
 from jarvis_runtime.conversation import ConversationRuntime
 from .workspaces import _directory
 from skyra_file_skills import skill
 from .investigation import INSTRUCTIONS, DECISION_SCHEMA
-from jarvis_runtime.runtime import checksum
 from contextvars import ContextVar
-from jarvis_runtime.responses import validate_usage
+from .responses import validate_usage
 
 # Per-invocation observations, not mutable runtime-wide chat state. A failed
 # shared-runtime finalization must not erase already observed numeric usage.
@@ -29,6 +43,7 @@ SYSTEM += "\n" + skill("image-text-reading")["instructions"]
 SYSTEM += "\n" + INSTRUCTIONS
 
 def project_context(core, actor, project, request="", conversation=None):
+    _, Denied = _exceptions(core)
     core._owned(actor, project)
     row=core.db.execute('SELECT directory,identity FROM coding_workspaces WHERE project=?',(project,)).fetchone()
     if row is None:return {'available':False,'reason':'No project folder selected'}
@@ -40,6 +55,11 @@ def project_context(core, actor, project, request="", conversation=None):
         request+='\n'+'\n'.join(row['content'][:3000] for row in prior)
     from .project_inspection import inspect
     result=inspect(root,request)
+    if conversation:
+        from .goal_plan import catalogue
+        result['goal_plans']=catalogue(core,actor,conversation)
+        from .verification_evidence import catalogue as verification_catalogue
+        result['snapshot_verifications']=verification_catalogue(core,actor,conversation)
     result['workspace_identity']=row['identity']
     return result
 
@@ -72,8 +92,11 @@ class ProjectConversation(ConversationRuntime):
         return {**super().capabilities(),'tools_enabled':True,'read_only_tools':['list','search','read','history'],
                 'maximum_model_calls_per_turn':4,'streaming':False}
     def create(self,core,actor,conversation,provider,**kwargs):
+        _, Denied = _exceptions(core)
         from .attachments import AttachmentStore,ID
         ids=kwargs.pop('attachment_ids',[])
+        goal=kwargs.pop('_goal_context',None)
+        if goal is not None and kwargs.get('mode')!='chat':raise ValueError('Goal investigation requires chat mode')
         if ids and kwargs.get('mode')!='chat':raise ValueError('Attachments require project chat mode')
         if not isinstance(ids,list) or len(ids)>5 or not all(isinstance(value,str) and ID.fullmatch(value) for value in ids) or len(set(ids))!=len(ids):raise ValueError('Invalid attachment selection')
         # Legacy runner provider aliases do not grant normal chat access to other projects.
@@ -86,11 +109,15 @@ class ProjectConversation(ConversationRuntime):
         # Slow source/Git reads must not hold SQLite's write transaction.
         captured=None if prior else project_context(core,actor,project,kwargs.get('content',''),conversation)
         if captured is not None:
-            store=AttachmentStore(core)
-            if ids and not captured.get('available'):raise ValueError('Open a project folder before using attachments')
-            current=store.manifest(actor,conversation,ids)
-            previous=store.recent_references(actor,conversation)
-            if current or previous:captured['attachments']=current+[item for item in previous if item['id'] not in ids]
+            has_attachments = bool(core.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='chat_attachments'").fetchone())
+            if ids and not has_attachments:
+                raise ValueError('Attachments require attachment persistence support')
+            if has_attachments:
+                store=AttachmentStore(core)
+                if ids and not captured.get('available'):raise ValueError('Open a project folder before using attachments')
+                current=store.manifest(actor,conversation,ids)
+                previous=store.recent_references(actor,conversation)
+                if current or previous:captured['attachments']=current+[item for item in previous if item['id'] not in ids]
             # Attachment metadata must not crowd a valid request out with optional prefetch.
             while len(encode(captured).encode())+len(encode(kwargs.get('content','')).encode())>20500:
                 if captured.get('source_excerpts'):captured['source_excerpts'].pop();captured['evidence_truncated']=True
@@ -106,15 +133,24 @@ class ProjectConversation(ConversationRuntime):
                     if item['id'] not in ids:continue
                     current=AttachmentStore(core).get(actor,conversation,item['id'])
                     if current['state']!='ready' or current['sha256']!=item['sha256']:raise ValueError('Attachment changed before admission')
-            turn=super().create(core,actor,conversation,provider,_captured_context=captured,_intent_extra={'attachment_ids':ids} if ids else None,**kwargs)
+            intent={'attachment_ids':ids} if ids else {}
+            if goal is not None:intent['goal_run']=goal
+            turn=super().create(core,actor,conversation,provider,_captured_context=captured,_intent_extra=intent or None,**kwargs)
             data=core.model_turn(actor,turn);inspection=data['context'].get('project_context',{})
             if not prior and inspection.get('available') and data['mode']=='chat':
                 context=data['context']
                 context['workspace_identity']=inspection['workspace_identity']
                 context['investigation_config']={'version':1,'maximum_calls':4,'protocol_sha256':checksum([INSTRUCTIONS,DECISION_SCHEMA])}
+                if goal is not None:context['goal_run']=goal
                 # Preserve the same hard disclosure cap after freezing loop configuration.
                 while len(encode(context).encode())>24000 and context['history']:
                     context['history'].pop(0);context['omitted_messages']+=1
+                while goal is not None and len(encode(context).encode())>24000:
+                    if inspection.get('source_excerpts'):inspection['source_excerpts'].pop();inspection['evidence_truncated']=True
+                    elif inspection.get('git_history',{}).get('source_excerpts'):inspection['git_history']['source_excerpts'].pop()
+                    elif inspection.get('git_history',{}).get('commits'):inspection['git_history']['commits'].pop()
+                    elif inspection.get('files'):inspection['files'].pop()
+                    else:break
                 if len(encode(context).encode())>24000:raise ValueError('Investigation context exceeds budget')
                 core.db.execute('UPDATE model_turns SET context=? WHERE id=?',(encode(context),turn))
             if inspection.get('available'):

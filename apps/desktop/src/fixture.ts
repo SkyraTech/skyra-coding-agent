@@ -94,6 +94,227 @@ export async function dispatch(
 ): Promise<unknown> {
   const body = raw as Record<string, string> | undefined;
   if(path==='/v1/health')return {status:'ready',version:'fixture'};
+  const policyRoute=path.match(/^\/v1\/conversations\/([^/]+)\/goal-runs\/([a-f0-9]{32})\/(failure-policy|verification-policy)\/(review|confirm|revoke|withdraw|requests\/[a-f0-9]{32})$/);
+  if(policyRoute){
+    const [,chat,runId,kind,operation]=policyRoute,input=(raw||{}) as Record<string,unknown>,store=JSON.parse(localStorage.getItem('fixture.goal-runs')||'{}'),run=store[chat];
+    if(!run||run.run_id!==runId)throw new ServiceError('forbidden');
+    const native=kind==='verification-policy',field=native?'verification_policy':'failure_policy';
+    const intents=JSON.parse(localStorage.getItem('fixture.goal-policy-intents')||'{}'),request=String(operation.startsWith('requests/')?operation.split('/')[1]:input.request_id),key=kind+':'+chat+':'+runId+':'+request;
+    if(operation.startsWith('requests/'))return {state:intents[key]||'not_observed',request_id:request,receipt:intents[key]==='accepted'?run:null};
+    if(operation==='withdraw'){if(intents[key]==='accepted')throw new ServiceError('conflict');intents[key]='withdrawn';localStorage.setItem('fixture.goal-policy-intents',JSON.stringify(intents));return {state:'withdrawn',request_id:request,receipt:null};}
+    if(operation==='review'){
+      if(run[field]||run.rounds_reserved>=3)throw new ServiceError('conflict');
+      return {sha256:'d'.repeat(64),plan:{chat,project:fixtureProject(chat),run_id:runId,start_sha256:'e'.repeat(64),model:run.model,deadline:run.deadline,remaining_rounds:3-run.rounds_reserved,maximum_remaining_model_calls:4*(3-run.rounds_reserved),profile:'synthetic-test',maximum_proposals:2,maximum_steps_per_proposal:4,scope:native?'automatic_correction_verification':'automatic_failure_investigation',additional_model_calls:0,source_writes:false,native_execution:native}};
+    }
+    if(intents[key]==='withdrawn')throw new ServiceError('conflict');
+    if(operation==='confirm'){
+      if((native?input.allow_native_execution:input.allow_model_calls)!==true||input.expected_sha256!=='d'.repeat(64)||run[field]&&run[field].request_id!==request)throw new ServiceError('conflict');
+      run[field] ||= {request_id:request,state:'enabled',revocation_request_id:null,scope:native?'automatic_correction_verification':'automatic_failure_investigation',additional_model_calls:0,source_writes:false,native_execution:native,...(native?{maximum_proposals:2,maximum_steps_per_proposal:4}:{})};
+    }else{
+      if(!run[field]||run[field].state==='revoked'&&run[field].revocation_request_id!==request)throw new ServiceError('conflict');
+      run[field].state='revoked';run[field].revocation_request_id=request;
+    }
+    intents[key]='accepted';localStorage.setItem('fixture.goal-runs',JSON.stringify(store));localStorage.setItem('fixture.goal-policy-intents',JSON.stringify(intents));
+    const events=JSON.parse(localStorage.getItem('fixture.goal-events')||'[]');events.push({path,request_id:request});localStorage.setItem('fixture.goal-events',JSON.stringify(events));
+    const lost=native?(operation==='confirm'?'goalNativePolicyLost':'goalNativeRevokeLost'):(operation==='confirm'?'goalPolicyLost':'goalPolicyRevokeLost');
+    if(new URLSearchParams(location.search).has(lost)&&!localStorage.getItem('fixture.'+lost)){localStorage.setItem('fixture.'+lost,'1');throw new ServiceError('connection_failed',true);}
+    return run;
+  }
+  const outcomeRoute=path.match(/^\/v1\/conversations\/([^/]+)\/goal-runs\/([a-f0-9]{32})\/outcome(?:\/(confirm|withdraw|requests\/[a-f0-9]{32}))?$/);
+  if(outcomeRoute){
+    const [,chat,runId,operation]=outcomeRoute,input=(raw||{}) as Record<string,unknown>,store=JSON.parse(localStorage.getItem('fixture.goal-runs')||'{}'),run=store[chat];
+    if(!run||run.run_id!==runId)throw new ServiceError('forbidden');
+    const intents=JSON.parse(localStorage.getItem('fixture.goal-outcomes')||'{}'),request=String(operation?.startsWith('requests/')?operation.split('/')[1]:input.request_id),key=chat+':'+runId+':'+request;
+    if(operation?.startsWith('requests/'))return {state:intents[key]||'not_observed',request_id:request,receipt:intents[key]==='accepted'?run:null};
+    if(operation==='withdraw'){if(intents[key]==='accepted')throw new ServiceError('conflict');intents[key]='withdrawn';localStorage.setItem('fixture.goal-outcomes',JSON.stringify(intents));return {state:'withdrawn',request_id:request,receipt:null};}
+    if(operation==='confirm'){
+      if(intents[key]==='withdrawn'||input.acknowledge_acceptance!==true||JSON.stringify(input.criterion_ids)!=='["1"]')throw new ServiceError('conflict');
+      if(!intents[key]){
+        if(run.outcome||!run.verification?.every((p:Record<string,unknown>)=>p.state==='passed'&&p.source_delivery==='delivered'&&p.source_current===true))throw new ServiceError('conflict');
+        intents[key]='accepted';run.state='owner_accepted';run.reason='owner_reviewed';run.acceptance_state='owner_accepted';run.outcome={request_id:request,scope:'owner_acceptance',criteria_count:1,evidence_current:true};
+        localStorage.setItem('fixture.goal-runs',JSON.stringify(store));localStorage.setItem('fixture.goal-outcomes',JSON.stringify(intents));
+      }
+      const events=JSON.parse(localStorage.getItem('fixture.goal-events')||'[]');events.push({path,request_id:request});localStorage.setItem('fixture.goal-events',JSON.stringify(events));
+      if(new URLSearchParams(location.search).has('goalOutcomeLost')&&!localStorage.getItem('fixture.goal-outcome-lost')){localStorage.setItem('fixture.goal-outcome-lost','1');throw new ServiceError('connection_failed',true);}
+      return run;
+    }
+    return {sha256:'d'.repeat(64),plan:{chat,project:fixtureProject(chat),run_id:runId,start_sha256:'b'.repeat(64),evidence_sha256:'e'.repeat(64),criteria:[{id:'1',description:'Required independent checks pass'}],scope:'owner_acceptance',source_writes:false,model_calls_authorized:false}};
+  }
+  const failureRoute=path.match(/^\/v1\/conversations\/([^/]+)\/goal-runs\/([a-f0-9]{32})\/followup(?:\/(confirm|withdraw|requests\/[a-f0-9]{32}))?$/);
+  if(failureRoute){
+    const [,chat,runId,operation]=failureRoute,input=(raw||{}) as Record<string,unknown>,store=JSON.parse(localStorage.getItem('fixture.goal-runs')||'{}'),run=store[chat];
+    if(!run||run.run_id!==runId)throw new ServiceError('forbidden');
+    const intents=JSON.parse(localStorage.getItem('fixture.goal-followups')||'{}'),request=String(operation?.startsWith('requests/')?operation.split('/')[1]:input.request_id),key=chat+':'+runId+':'+request;
+    if(operation?.startsWith('requests/'))return {state:intents[key]||'not_observed',request_id:request,receipt:intents[key]==='accepted'?run:null};
+    if(operation==='withdraw'){if(intents[key]==='accepted')throw new ServiceError('conflict');intents[key]='withdrawn';localStorage.setItem('fixture.goal-followups',JSON.stringify(intents));return {state:'withdrawn',request_id:request,receipt:null};}
+    if(operation==='confirm'){
+      if(intents[key]==='withdrawn'||input.allow_model_calls!==true)throw new ServiceError('conflict');
+      if(!intents[key]){
+        if(run.state!=='waiting_change_review'||run.rounds_reserved>=3)throw new ServiceError('conflict');
+        intents[key]='accepted';run.state='running';run.reason='generation_active';run.rounds_reserved++;run.proposal_ids=[];run.verification=[];
+        localStorage.setItem('fixture.goal-runs',JSON.stringify(store));localStorage.setItem('fixture.goal-followups',JSON.stringify(intents));
+      }
+      const events=JSON.parse(localStorage.getItem('fixture.goal-events')||'[]');events.push({path,request_id:request});localStorage.setItem('fixture.goal-events',JSON.stringify(events));
+      if(new URLSearchParams(location.search).has('goalFollowupLost')&&!localStorage.getItem('fixture.goal-followup-lost')){localStorage.setItem('fixture.goal-followup-lost','1');throw new ServiceError('connection_failed',true);}
+      return run;
+    }
+    if(run.state!=='waiting_change_review'||run.rounds_reserved>=3)throw new ServiceError('conflict');
+    return {sha256:'d'.repeat(64),plan:{chat,project:fixtureProject(chat),run_id:runId,proposal_id:run.proposal_ids[0],evidence_sha256:'e'.repeat(64),next_round:run.rounds_reserved+1,remaining_rounds:3-run.rounds_reserved,maximum_model_calls:4*(3-run.rounds_reserved),source_writes:false,acceptance_state:'unverified'}};
+  }
+  const goalRoute=path.match(/^\/v1\/conversations\/([^/]+)\/(goals|goal-runs)(?:\/([a-f0-9]{32})(?:\/(review|confirm|withdraw|control|requests\/[a-f0-9]{32}))?)?$/);
+  if(goalRoute){
+    if(method==='GET'&&localStorage.getItem('fixture.goal-offline')==='1')throw new ServiceError('connection_failed');
+    const [,chat,kind,id,operation]=goalRoute,query=new URLSearchParams(location.search),project=fixtureProject(chat),input=(raw||{}) as Record<string,unknown>;
+    const store=JSON.parse(localStorage.getItem('fixture.goal-runs')||'{}'),run=store[chat],goal=chat==='session'?'a'.repeat(32):'b'.repeat(32);
+    const persist=()=>localStorage.setItem('fixture.goal-runs',JSON.stringify(store));
+    if(method==='POST'){
+      const events=JSON.parse(localStorage.getItem('fixture.goal-events')||'[]');events.push({path,request_id:input.request_id,action:input.action});localStorage.setItem('fixture.goal-events',JSON.stringify(events));
+    }
+    if(method==='GET'&&kind==='goals'&&!id)return {chat,plans:{plans:query.has('goalWorkflow')?[{goal_id:goal,objective:'Investigate the reusable test runner'}]:[],discovery_limited:false},runs:run?[run]:[],run_limit:3,limited:false};
+    if(kind==='goal-runs'&&run?.run_id===id){
+      if(method==='GET')return run;
+      if(operation==='control'){
+        const controls=JSON.parse(localStorage.getItem('fixture.goal-controls')||'{}'),controlKey=chat+':'+input.request_id;
+        if(!controls[controlKey]){
+          if(run.state==='stopped')throw new ServiceError('conflict');
+          run.state=input.action==='stop'?'stopped':input.action==='pause'?'paused':'running';run.reason=input.action==='stop'?'owner_stopped':input.action==='pause'?'owner_paused':'generation_active';
+          controls[controlKey]=input.action;localStorage.setItem('fixture.goal-controls',JSON.stringify(controls));persist();
+        }else if(controls[controlKey]!==input.action)throw new ServiceError('conflict');
+        if(input.action==='resume'&&query.has('goalControlLost')&&!localStorage.getItem('fixture.goal-control-lost')){localStorage.setItem('fixture.goal-control-lost','1');throw new ServiceError('connection_failed',true);}
+        return run;
+      }
+    }
+    if(kind==='goals'&&id===goal){
+      const withdrawals=JSON.parse(localStorage.getItem('fixture.goal-withdrawals')||'[]');
+      if(operation==='review')return run?{available:false,reason:'already_started',receipt:run}:{available:true,reason:'review_required',sha256:'d'.repeat(64),receipt:null,plan:{chat,project,goal_id:goal,provider:input.provider,model:'openai/gpt-oss-20b',objective:'Investigate the reusable test runner',maximum_rounds:3,calls_per_round:4,maximum_model_calls:12,maximum_output_tokens:4096,duration_seconds:600,source_writes:false,acceptance_state:'unverified'}};
+      if(operation==='confirm'){
+        if(input.allow_model_calls!==true||withdrawals.includes(input.request_id))throw new ServiceError('conflict');
+        if(run&&run.request_id!==input.request_id)throw new ServiceError('conflict');
+        store[chat]=run||{chat,project,run_id:crypto.randomUUID().replaceAll('-',''),goal_id:goal,request_id:input.request_id,objective:'Investigate the reusable test runner',model:'openai/gpt-oss-20b',state:'running',reason:'generation_active',rounds_reserved:1,maximum_rounds:3,model_calls_reserved:2,maximum_model_calls:12,deadline:Date.now()/1000+600,turn_id:'e'.repeat(32),proposal_ids:[],source_writes:false,acceptance_state:'unverified',scope:'goal_investigation'};persist();
+        if(query.has('goalStartLost')&&!localStorage.getItem('fixture.goal-start-lost')){localStorage.setItem('fixture.goal-start-lost','1');throw new ServiceError('connection_failed',true);}
+        return store[chat];
+      }
+      if(operation==='withdraw'){
+        if(run?.request_id===input.request_id)throw new ServiceError('conflict');
+        withdrawals.push(input.request_id);localStorage.setItem('fixture.goal-withdrawals',JSON.stringify(withdrawals));return {state:'withdrawn',receipt:null};
+      }
+      if(operation?.startsWith('requests/')){
+        const intent=operation.split('/')[1];return run?.request_id===intent?{state:'accepted',receipt:run}:{state:withdrawals.includes(intent)?'withdrawn':'not_observed',receipt:null};
+      }
+    }
+    throw new ServiceError('forbidden');
+  }
+  const recoveryRoute=path.match(/^\/v1\/conversations\/([^/]+)\/changes\/([a-f0-9]{32})\/delivery\/recovery(?:\/(confirm|withdraw|requests\/[a-f0-9]{32}))?$/);
+  if(recoveryRoute){
+    const [,chat,proposal,operation]=recoveryRoute,key=chat+':'+proposal,query=new URLSearchParams(location.search),input=(raw||{}) as Record<string,unknown>;
+    const sources=JSON.parse(localStorage.getItem('fixture.source-deliveries')||'{}'),source=sources[key];
+    const saved=JSON.parse(localStorage.getItem('fixture.source-recoveries')||'{}'),value=saved[key]||{withdrawn:[]};
+    const persist=()=>{saved[key]=value;localStorage.setItem('fixture.source-recoveries',JSON.stringify(saved));localStorage.setItem('fixture.source-deliveries',JSON.stringify(sources));};
+    if(!source?.receipt)throw new ServiceError('conflict');
+    if(method==='GET'&&operation?.startsWith('requests/')){
+      if(source.receipt.recovery&&source.receipt.recovery.request_id!==operation.split('/')[1])throw new ServiceError('conflict');
+      return {withdrawn:value.withdrawn.includes(operation.split('/')[1]),receipt:source.receipt.recovery?source.receipt:null};
+    }
+    if(method==='GET'&&!operation){
+      if(source.receipt.recovery)return {available:false,reason:'already_recorded',receipt:source.receipt};
+      if(query.has('recoveryBlocked'))return {available:false,reason:'evidence_unavailable',receipt:null};
+      const baseline=query.has('recoveryBaseline');
+      return {available:true,reason:'review_required',sha256:'a'.repeat(64),receipt:null,plan:{chat,project:fixtureProject(chat),proposal_id:proposal,task_id:source.receipt.task_id,run_id:source.receipt.run_id,path:'src/feature.ts',classification:baseline?'baseline_version':'tested_version',attempt_state:source.receipt.state,source_sha256:'b'.repeat(64),journal_sha256:baseline?null:'c'.repeat(64),backup_sha256:baseline?null:'d'.repeat(64),scope:'delivery_observation',source_writes:false}};
+    }
+    if(method==='POST'&&operation==='confirm'){
+      localStorage.setItem('fixture.recovery-confirms',String(Number(localStorage.getItem('fixture.recovery-confirms')||0)+1));
+      if(input.acknowledge_observation!==true||input.expected_sha256!=='a'.repeat(64)||value.withdrawn.includes(input.request_id)||query.has('recoveryBlocked'))throw new ServiceError('conflict');
+      if(source.receipt.recovery&&source.receipt.recovery.request_id!==input.request_id)throw new ServiceError('conflict');
+      if(!source.receipt.recovery){const baseline=query.has('recoveryBaseline');source.receipt={...source.receipt,outcome:baseline?'not_applied':'delivered',written:baseline?[]:['src/feature.ts'],source_current:baseline?null:true,recovery:{id:crypto.randomUUID().replaceAll('-',''),request_id:input.request_id,classification:baseline?'baseline_version':'tested_version',current_matches:true}};}
+      persist();
+      if(query.has('recoveryLost')&&!localStorage.getItem('fixture.recovery-lost')){localStorage.setItem('fixture.recovery-lost','1');throw new ServiceError('connection_failed',true);}
+      return source.receipt;
+    }
+    if(method==='POST'&&operation==='withdraw'){if(source.receipt.recovery)return {withdrawn:false,receipt:source.receipt};value.withdrawn.push(input.request_id);persist();return {withdrawn:true,receipt:null};}
+    throw new ServiceError('service_error');
+  }
+  const sourceRoute=path.match(/^\/v1\/conversations\/([^/]+)\/changes\/([a-f0-9]{32})\/delivery(?:\/(confirm|withdraw|cancel|approve|requests\/[a-f0-9]{32}))?$/);
+  if(sourceRoute){
+    const [,chat,proposal,operation]=sourceRoute,query=new URLSearchParams(location.search),key=chat+':'+proposal,input=(raw||{}) as Record<string,unknown>;
+    const saved=JSON.parse(localStorage.getItem('fixture.source-deliveries')||'{}'),value=saved[key]||{receipt:null,withdrawn:[]};
+    const verification=JSON.parse(localStorage.getItem('fixture.change-verifications')||'{}')[key]?.receipt;
+    const persist=()=>{saved[key]=value;localStorage.setItem('fixture.source-deliveries',JSON.stringify(saved));};
+    if(method==='GET'&&operation?.startsWith('requests/'))return {withdrawn:value.withdrawn.includes(operation.split('/')[1]),receipt:value.receipt};
+    if(method==='GET'&&!operation){
+      if(value.receipt){
+        if(value.receipt.state==='queued'&&(query.has('sourceComplete')||query.has('sourcePartial'))){value.receipt={...value.receipt,state:query.has('sourcePartial')?'failed':'succeeded',outcome:query.has('sourcePartial')?'reconciliation_required':'delivered',written:query.has('sourcePartial')?[]:['src/feature.ts'],source_current:query.has('sourcePartial')?null:!query.has('sourceChanged')};persist();}
+        return {available:false,reason:'already_requested',receipt:value.receipt};
+      }
+      if(!verification||verification.state!=='completed')throw new ServiceError('conflict');
+      return {available:true,reason:'review_required',sha256:'e'.repeat(64),receipt:null,plan:{chat,project:fixtureProject(chat),proposal_id:proposal,run_id:verification.run_id,path:'src/feature.ts',before:'export const count = 1;',after:'export const count = 2;',grants_source_write:true,permission_mode:query.has('sourceAsk')?'ask':'full',scope:'project_source'}};
+    }
+    if(method==='POST'&&operation==='confirm'){
+      localStorage.setItem('fixture.source-confirms',String(Number(localStorage.getItem('fixture.source-confirms')||0)+1));
+      if(!verification||input.allow_source_write!==true||input.expected_sha256!=='e'.repeat(64)||value.withdrawn.includes(input.request_id))throw new ServiceError('conflict');
+      if(value.receipt&&value.receipt.request_id!==input.request_id)throw new ServiceError('conflict');
+      if(!value.receipt)value.receipt={chat,proposal_id:proposal,request_id:input.request_id,run_id:verification.run_id,task_id:crypto.randomUUID().replaceAll('-',''),state:query.has('sourceAsk')?'waiting_approval':'queued',outcome:'pending',written:[],source_current:null,approval_id:query.has('sourceAsk')?'f'.repeat(32):null,scope:'project_source'};
+      persist();
+      if(query.has('sourceLost')&&!localStorage.getItem('fixture.source-lost')){localStorage.setItem('fixture.source-lost','1');throw new ServiceError('connection_failed',true);}
+      return value.receipt;
+    }
+    if(method==='POST'&&operation==='withdraw'){if(value.receipt)return {withdrawn:false,receipt:value.receipt};value.withdrawn.push(input.request_id);persist();return {withdrawn:true,receipt:null};}
+    if(method==='POST'&&operation==='approve'&&value.receipt?.approval_id===input.approval_id){value.receipt={...value.receipt,state:'queued',approval_id:null};persist();return value.receipt;}
+    if(method==='POST'&&operation==='cancel'&&value.receipt){value.receipt={...value.receipt,state:'cancelled',outcome:'cancelled',approval_id:null};persist();return value.receipt;}
+    throw new ServiceError('service_error');
+  }
+  const verificationRoute=path.match(/^\/v1\/conversations\/([^/]+)\/changes\/([a-f0-9]{32})(?:\/(confirm|withdraw|control|approve-step|requests\/[a-f0-9]{32}))?$/);
+  if(verificationRoute){
+    const [,chat,proposal,operation]=verificationRoute,query=new URLSearchParams(location.search);
+    const key=chat+':'+proposal,input=(raw||{}) as Record<string,unknown>;
+    const saved=new Map<string,any>(Object.entries(JSON.parse(localStorage.getItem('fixture.change-verifications')||'{}')));
+    const value=saved.get(key)||{receipt:null,withdrawn:[]};
+    const persist=()=>{saved.set(key,value);localStorage.setItem('fixture.change-verifications',JSON.stringify(Object.fromEntries(saved)));};
+    if(method==='GET'&&operation?.startsWith('requests/')){
+      const request=operation.split('/')[1];
+      if(value.receipt&&value.receipt.request_id!==request)throw new ServiceError('conflict');
+      return {withdrawn:value.withdrawn.includes(request),receipt:value.receipt};
+    }
+    if(method==='GET'&&!operation){
+      if(value.receipt){
+        if(query.has('verificationFailed')&&value.receipt.state==='queued'){
+          const diagnostics={origin:'untrusted_test_output',coverage:'bounded',available:true,limited:true,categories:['compiler'],locations:[{path:'src/feature.ts',line:12,code:'TS2304',message:'PRIVATE_ASSERTION'}],output:'PRIVATE_RAW_OUTPUT'};
+          value.receipt={...value.receipt,state:'failed',run_state:'failed',position:2,checks:[{phase:'before',passed:false,exit_code:1,cleanup_confirmed:true},{phase:'after',passed:false,exit_code:1,cleanup_confirmed:true,diagnostics}]};persist();
+        }
+        if(query.has('verificationComplete')&&value.receipt.state==='queued'){
+          value.receipt={...value.receipt,state:'completed',run_state:'ready_for_review',position:4,
+            checks:[{phase:'before',passed:false,exit_code:1,cleanup_confirmed:true},{phase:'after',passed:true,exit_code:0,cleanup_confirmed:true}]};persist();
+        }
+        const delivered=JSON.parse(localStorage.getItem('fixture.source-deliveries')||'{}')[key]?.receipt;
+        if(delivered)value.receipt={...value.receipt,source_delivery:delivered.outcome,source_current:delivered.source_current,...(delivered.recovery?{source_recovery:delivered.recovery}:{})};
+        return {available:false,reason:'already_queued',receipt:value.receipt};
+      }
+      if(!query.has('verification'))return {available:false,reason:'execution_unavailable',receipt:null};
+      let sourcePath='src/feature.ts';
+      for(const row of fixtureRows(chat)){try{const p=JSON.parse(row.content);if(p.action==='change'&&p.result?.proposal_id===proposal)sourcePath=p.result.path;}catch{/* Synthetic unrelated history. */}}
+      return {available:true,reason:'review_required',receipt:null,sha256:'c'.repeat(64),plan:{...(query.has('verificationRevision')?{snapshot_kind:'private_revision',prior_run_id:'d'.repeat(32),registered_workspace_sha256:'e'.repeat(64)}:{}),chat,project:fixtureProject(chat),proposal_id:proposal,path:sourcePath,permission_mode:query.has('verificationAsk')?'ask':'full',protected_test_count:1,maximum_steps:4,deadline_seconds:180,execution_scope:'registered_snapshot',source_delivery:'separate_review_required',native_access:'current_windows_account'}};
+    }
+    if(method==='POST'&&operation==='confirm'){
+      localStorage.setItem('fixture.verification-confirms',String(Number(localStorage.getItem('fixture.verification-confirms')||0)+1));
+      if(input.allow_native_execution!==true||input.expected_sha256!=='c'.repeat(64)||typeof input.request_id!=='string'||!/^[a-f0-9]{32}$/.test(input.request_id)||value.withdrawn.includes(input.request_id))throw new ServiceError('conflict');
+      if(value.receipt&&value.receipt.request_id!==input.request_id)throw new ServiceError('conflict');
+      if(!value.receipt)value.receipt={chat,proposal_id:proposal,request_id:input.request_id,run_id:crypto.randomUUID().replaceAll('-',''),assignment_id:crypto.randomUUID().replaceAll('-',''),state:query.has('verificationAsk')?'waiting_approval':'queued',run_state:query.has('verificationAsk')?'waiting_approval':'planned',position:0,maximum_steps:4,integrity_confirmed:true,control:null,checks:[],approval:query.has('verificationAsk')?{id:'f'.repeat(32),action:'execute'}:null,source_delivery:'not_requested',scope:'registered_snapshot'};
+      persist();
+      if(query.has('verificationLost')&&!localStorage.getItem('fixture.verification-lost')){localStorage.setItem('fixture.verification-lost','1');throw new ServiceError('connection_failed',true);}
+      return value.receipt;
+    }
+    if(method==='POST'&&operation==='withdraw'){
+      if(value.receipt)return {withdrawn:false,receipt:value.receipt};
+      value.withdrawn.push(input.request_id);persist();return {withdrawn:true,receipt:null};
+    }
+    if(method==='POST'&&operation==='approve-step'&&value.receipt?.approval?.id===input.approval_id){
+      value.receipt={...value.receipt,state:'queued',run_state:'planned',approval:null};persist();return value.receipt;
+    }
+    if(method==='POST'&&operation==='control'&&value.receipt){
+      if(!['pause','resume','cancel'].includes(String(input.action)))throw new ServiceError('invalid_input');
+      value.receipt={...value.receipt,state:input.action==='pause'?'paused':input.action==='cancel'?'cancelled':'queued',run_state:input.action==='cancel'?'cancelled':value.receipt.run_state,control:null};persist();return value.receipt;
+    }
+    throw new ServiceError('service_error');
+  }
   const documentRoute=path.match(/^\/v1\/conversations\/([^/]+)\/documents\/([a-f0-9]{32})(?:\/(artifacts|content|stop))?(?:\?.*)?$/);
   if(documentRoute){
     const saved=JSON.parse(localStorage.getItem('fixture.documents')||'{}'),row=saved[documentRoute[2]];
@@ -222,8 +443,9 @@ export async function dispatch(
   if(method==='GET'&&path==='/v1/provider-models'){
     // Synthetic probe freshness follows fixture time; stale evidence is explicit.
     const observedAt=new Date(Date.now()-(new URLSearchParams(location.search).has('staleModelProbe')?8*86400000:1000)).toISOString();
+    const reviewedDate=new Date(Date.now()-(new URLSearchParams(location.search).has('staleModelDocs')?8*86400000:1000)).toISOString().slice(0,10);
     const result:{schema_version:number;latency_status:string;account_cost_status:string;models:Model[]}={schema_version:1,latency_status:'not_benchmarked',account_cost_status:'unknown',models:[
-    {model_id:'11111111-1111-4111-8111-111111111111',provider_id:'22222222-2222-4222-8222-222222222222',provider_code:'groq',provider_name:'Groq',model_code:'openai/gpt-oss-20b',display_name:'GPT OSS 20B',input_token_limit:131072,output_token_limit:65536,supports_reasoning:true,published_tokens_per_second:1000,documentation_url:'https://console.groq.com/docs/models',documentation_verified_at:'2026-10-26',discovered_at:'2026-10-26T12:00:00Z',metadata_source:'provider_api+reviewed_docs',probe_summary:{probe_kind:'status_json_v1',state:'valid_json_response',elapsed_client_ms:2000,observed_at:observedAt,error_code:null}},
+    {model_id:'11111111-1111-4111-8111-111111111111',provider_id:'22222222-2222-4222-8222-222222222222',provider_code:'groq',provider_name:'Groq',model_code:'openai/gpt-oss-20b',display_name:'GPT OSS 20B',input_token_limit:131072,output_token_limit:65536,supports_reasoning:true,published_tokens_per_second:1000,documentation_url:'https://console.groq.com/docs/models',documentation_verified_at:reviewedDate,discovered_at:'2026-10-26T12:00:00Z',metadata_source:'provider_api+reviewed_docs',probe_summary:{probe_kind:'status_json_v1',state:'valid_json_response',elapsed_client_ms:2000,observed_at:observedAt,error_code:null}},
     {model_id:'33333333-3333-4333-8333-333333333333',provider_id:'44444444-4444-4444-8444-444444444444',provider_code:'gemini',provider_name:'Google Gemini',model_code:'gemini-3.8-flash',display_name:'Gemini Flash',input_token_limit:1048576,output_token_limit:65536,supports_reasoning:true,published_tokens_per_second:null,documentation_url:'https://ai.google.dev/api/models',documentation_verified_at:null,discovered_at:'2026-10-26T12:00:00Z',metadata_source:'provider_api',probe_summary:{probe_kind:'status_json_v1',state:'request_failed',elapsed_client_ms:1,observed_at:observedAt,error_code:'provider_http_504'}}]};
     if(new URLSearchParams(location.search).has('pickerModels')){
       const base=result.models[0];

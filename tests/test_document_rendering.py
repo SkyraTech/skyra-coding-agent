@@ -79,6 +79,7 @@ class RenderingTests(unittest.TestCase):
             calls=[]
             def invoke(command,**kwargs):
                 calls.append(command)
+                if '--version' in command:kwargs['stdout'].write(b'LibreOffice 26.8.1.1 Synthetic')
                 return SimpleNamespace(returncode=0,stdout=b'LibreOffice 26.8.1.1 Synthetic')
             modules={'pypdf':SimpleNamespace(PdfReader=object),'pypdfium2':SimpleNamespace()}
             with patch.dict(sys.modules,modules),patch('subprocess.run',side_effect=invoke),self.assertRaises(RenderFailure) as caught:
@@ -86,6 +87,24 @@ class RenderingTests(unittest.TestCase):
             self.assertEqual('renderer_output_missing',caught.exception.code)
             self.assertEqual(2,len(calls));self.assertNotEqual(calls[0][1],calls[1][1])
             self.assertIn('version-profile',calls[0][1]);self.assertNotIn('version-profile',calls[1][1])
+
+    def test_renderer_environment_allows_only_windows_runtime_and_profile_locations(self):
+        environment={name:'synthetic' for name in ['SYSTEMROOT','WINDIR','TEMP','TMP','PATH','USERPROFILE','APPDATA','LOCALAPPDATA','GROQ_API_KEY','DATABASE_URL','UNRELATED']}
+        def invoke(command,**kwargs):
+            self.assertEqual(set(environment)-{'GROQ_API_KEY','DATABASE_URL','UNRELATED'},set(kwargs['env']))
+            return self.process()
+        with patch.dict(os.environ,environment,clear=True),patch('subprocess.run',side_effect=invoke):
+            self.renderer._invoke(b'{}',self.value['source_sha256'],True,'render','a'*64)
+
+    def test_version_probe_timeout_uses_file_not_pipe_and_never_starts_conversion(self):
+        from skyra_file_skills.document_agent.render_worker import run,RenderFailure
+        with tempfile.TemporaryDirectory(prefix='skyra-render-') as folder:
+            request={'data':base64.b64encode(self.data).decode(),'executable':str(self.executable.resolve()),'version':'26.8.1','executable_sha256':hashlib.sha256(self.executable.read_bytes()).hexdigest(),'previews':False,'job_directory':str(Path(folder).resolve()),'policy':'native-word-render-v1'}
+            def invoke(command,**kwargs):
+                self.assertIn('--version',command);self.assertNotEqual(subprocess.PIPE,kwargs['stdout'])
+                self.assertEqual(10,kwargs['timeout']);raise subprocess.TimeoutExpired(command,10)
+            with patch.dict(sys.modules,{'pypdf':SimpleNamespace(PdfReader=object),'pypdfium2':SimpleNamespace()}),patch('subprocess.run',side_effect=invoke) as calls,self.assertRaises(RenderFailure) as caught:run(request)
+            self.assertEqual('renderer_version_timeout',caught.exception.code);self.assertEqual(1,calls.call_count)
 
     def test_changed_executable_invalid_name_and_unconfigured_engine_cannot_render(self):
         self.executable.write_bytes(b'changed')

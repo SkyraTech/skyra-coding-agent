@@ -1,13 +1,14 @@
 import {recordedTaskId} from "../../../packages/client/src/taskReview.ts";
-import { savedActivity, documentActivity, documentToolActivity, protocolActivity } from "./conversationPresentation";
+import { savedActivity, documentActivity, documentToolActivity, protocolActivity,verificationActivity,goalInstructionIds } from "./conversationPresentation";
 import MessageBody from "./MessageBody";
 import type { Message } from "../../../packages/client/src/catalog.ts";
 import SavedTaskResult from './SavedTaskResult';
 import type {EvidenceSection} from './OutcomeSummary';
-import {Fragment,useLayoutEffect} from 'react';
+import {Fragment,useLayoutEffect,lazy,Suspense} from 'react';
 import {useResponseHistory} from './useResponseHistory';
 import ResponseOutcome from './ResponseOutcome';
 import DocumentOutputs from './DocumentOutputs';
+const ProposalVerification=lazy(()=>import('./ProposalVerification'));
 function investigation(content:string){
   try{
     const value=JSON.parse(content);
@@ -52,9 +53,12 @@ export default function Transcript({
   project:string;session:string;openTask:(id:string,section?:EvidenceSection)=>void;busy:boolean;currentTask?:string;layout:()=>void;
 }) {
   const {rows:outcomes,refresh}=useResponseHistory(project,session,messages);
+  const goalInstructions=goalInstructionIds(messages,project,session);
   const documentJobs=new Set<string>();
+  const approvedChanges=new Set<string>();
   for(const message of messages){
     if(message.role!=='tool')continue;
+    try{const value=JSON.parse(message.content);if(value?.kind==='coding.change_approved'&&typeof value.proposal_id==='string'&&/^[a-f0-9]{32}$/.test(value.proposal_id))approvedChanges.add(value.proposal_id);}catch{/* Unrecognized approval data grants nothing. */}
     try{const value=JSON.parse(message.content);if((documentActivity(message.content)||documentToolActivity(message.content))&&typeof (value.job_id||value.result?.job_id)==='string'){const job=value.job_id||value.result.job_id;documentJobs.delete(job);documentJobs.add(job);}}catch{/* No output controls for unrecognized records. */}
   }
   useLayoutEffect(()=>{layout();},[outcomes,layout]);
@@ -71,24 +75,25 @@ export default function Transcript({
     if(id&&id!==currentTask)lastTaskRecord.set(id,message.id);
   }
   const renderMessage=(message:Message)=>{
+        const automated=message.role==='user'&&goalInstructions.has(message.id);
         if (message.role !== "tool")
           return (
             <article
-              className={`message ${message.role} ${focused === message.id ? "search-match" : ""}`}
+              className={`message ${automated?'assistant':message.role} ${focused === message.id ? "search-match" : ""}`}
               key={message.id}
               data-message-id={message.id}
               tabIndex={-1}
             >
               <div className="message-label">
                 <span className="avatar">
-                  {message.role === "user" ? "Y" : "S"}
+                  {message.role === "user"&&!automated ? "Y" : "S"}
                 </span>
-                {message.role === "user" ? "You" : "Skyra Code"}
+                {automated?'Goal instruction':message.role === "user" ? "You" : "Skyra Code"}
               </div>
               <MessageBody content={message.content} />
             </article>
           );
-        const progress=documentActivity(message.content)||documentToolActivity(message.content)||protocolActivity(message.content);
+        const progress=documentActivity(message.content)||documentToolActivity(message.content)||protocolActivity(message.content)||verificationActivity(message.content);
         if(progress)return <article key={message.id} className="inspection-activity" data-message-id={message.id} tabIndex={-1}><details open={focused===message.id||undefined} onToggle={layout}><summary><span className="activity-group-orb" aria-hidden="true"/>{progress.title}</summary><p>{progress.description}</p></details></article>;
         const checked=inspection(message.content);
         const attached=attachments(message.content);
@@ -111,12 +116,23 @@ export default function Transcript({
               <p className="activity-description">{activity.description}</p>
               {activity.goal && <blockquote>{activity.goal}</blockquote>}
               {taskId&&<button className="history-task-link" disabled={busy} onClick={()=>openTask(taskId)}>View task and changes</button>}
-              <details open={focused === message.id || undefined}>
+              {activity.plan?<details open={focused===message.id||undefined} onToggle={layout}>
+                <summary>Plan details</summary>
+                <p><strong>Proposed steps</strong></p><ol>{activity.plan.steps.map((text,index)=><li key={index}>{text}</li>)}</ol>
+                <p><strong>Acceptance checks · unverified</strong></p><ul>{activity.plan.acceptance.map((text,index)=><li key={index}>{text}</li>)}</ul>
+                {!!activity.plan.assumptions.length&&<><p><strong>Assumptions</strong></p><ul>{activity.plan.assumptions.map((text,index)=><li key={index}>{text}</li>)}</ul></>}
+                {!!activity.plan.questions.length&&<><p><strong>Open questions</strong></p><ul>{activity.plan.questions.map((text,index)=><li key={index}>{text}</li>)}</ul></>}
+              </details>:activity.change?<details open={focused===message.id||undefined} onToggle={layout}>
+                <summary>Proposed change · {activity.change.path}</summary>
+                <p><strong>Before</strong></p><pre>{activity.change.before}</pre>
+                <p><strong>Proposed replacement</strong></p><pre>{activity.change.after||'(empty replacement)'}</pre>
+                <Suspense fallback={<p>Loading verification controls…</p>}><ProposalVerification key={`${project}:${session}:${activity.change.id}`} project={project} chat={session} proposal={activity.change.id} path={activity.change.path} approved={approvedChanges.has(activity.change.id)} disabled={busy} layout={layout}/></Suspense>
+              </details>:activity.technical_details!==false?<details open={focused === message.id || undefined}>
                 <summary>Technical details · record #{message.id}</summary>
                 <pre>
                   {message.content}
                 </pre>
-              </details>
+              </details>:null}
             </div>
           </article>
         );

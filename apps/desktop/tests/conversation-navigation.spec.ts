@@ -1,14 +1,20 @@
 import {test,expect} from '@playwright/test';
+async function ready(page:import('@playwright/test').Page){
+  await expect(page.locator('.conversation-scroll')).toHaveAttribute('aria-busy','false');
+  await page.evaluate(()=>document.fonts.ready);
+}
 
 test('compact history rail has close markers and scrolling works without native scrollbar chrome',async({page})=>{
   await page.goto('/?preview=1&longHistory=1');
+  await ready(page);
   const scroll=page.locator('.conversation-scroll');
   await expect(page.locator('.message')).toHaveCount(20);
   expect(await scroll.evaluate(el=>getComputedStyle(el).scrollbarWidth)).toBe('none');
   const markers=page.locator('.conversation-marker');
-  const first=await markers.nth(0).boundingBox(),second=await markers.nth(1).boundingBox();
-  expect(first!.height).toBeLessThanOrEqual(16);
-  expect(second!.y-first!.y).toBeLessThanOrEqual(16);
+  await page.evaluate(()=>document.fonts.ready);
+  const [first,second]=await markers.evaluateAll(nodes=>nodes.slice(0,2).map(node=>{const box=node.getBoundingClientRect();return {height:box.height,y:box.y};}));
+  expect(first.height).toBeLessThanOrEqual(16);
+  expect(second.y-first.y).toBeLessThanOrEqual(16);
   const before=await scroll.evaluate(el=>el.scrollTop);
   await scroll.hover();await page.mouse.wheel(0,-200);
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeLessThan(before);
@@ -17,6 +23,7 @@ test('compact history rail has close markers and scrolling works without native 
 
 test('turn rail previews local text with hover, keyboard dismissal and message navigation',async({page})=>{
   await page.goto('/?preview=1&longHistory=1');
+  await ready(page);
   const rail=page.getByRole('navigation',{name:'Loaded conversation turns'});
   const marker=rail.getByRole('button').first();
   await marker.hover();
@@ -37,11 +44,12 @@ test('turn rail previews local text with hover, keyboard dismissal and message n
 
 test('messages have flat surfaces and previews cannot interpret hostile content',async({page})=>{
   await page.goto('/?preview=1&searchSafety=1');
+  await ready(page);
   const user=page.locator('.message.user').last();
   expect(await user.evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('0px');
   expect(await user.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   const rail=page.getByRole('navigation',{name:'Loaded conversation turns'});
-  await rail.getByRole('button').last().hover();
+  await rail.getByRole('button').last().focus();
   await expect(rail.getByRole('tooltip')).toContainText('<img');
   await expect(rail.locator('img')).toHaveCount(0);
   expect(await page.evaluate(()=>Boolean((window as any).searchExecuted))).toBe(false);

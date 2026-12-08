@@ -974,3 +974,144 @@ Exit: repeatable clean-machine install/upgrade, independent security assessment,
 - Keep staged/committed/pushed state untouched. No new provider calls under expired grants. Update existing documents, not per-task Markdown files.
 
 Next implementation slice: Phase A goal/acceptance contract integrated with current normal-chat state, followed directly by the first Phase B file-change journey. Resolve applicable security issues in each touched boundary; do not spend further phases exclusively polishing document status.
+
+
+## Phase A initial implementation - 2026-11-04
+
+Implemented: bounded proposed-plan contract, host-bound goal/original-message identity, proposed steps/unverified acceptance checks, explicit assumptions/questions, one proposal per turn, canonical history persistence, same-turn context retention and compact chat summary. Existing permissions, four-call and context budgets preserved. Stop, repeated plans, malformed authority/status fields and completed-turn replay are covered offline.
+
+Phase A remains PARTIAL: explicit cross-turn continuation/revision, acceptance-evidence lifecycle and durable goal scheduling are not delivered by this slice. Next: bind user follow-ups/revisions explicitly to existing goal identity without heuristic client-specific rules, then introduce the scoped normal-chat file-change journey from Phase B. No new database table is currently justified.
+
+
+## Goal continuity and initial change-review slice - 2026-11-05
+
+Implemented: bounded same-chat plan discovery; explicit recall with plan/request hash binding; retained criteria after history omission/restart; host-linked proposed revisions; readable recalled-plan details. Initial Phase B slice: read -> exact-text change proposal -> readable before/replacement review, with current-source hash, unique-match, secret/path/link/size/encoding checks and no writes. Plan/read/propose/answer shares the existing four-call budget and bounded final notices.
+
+Remaining major gates: owner-approved application into the governed workspace, create/delete/multi-file transactions and conflict coordination; normal-chat build/test/repair using protected verification; semantic acceptance evidence and durable execution state; fair restart/network recovery; live model evaluation; standalone runtime/Jarvis/commercial gates. Recall is not execution resume. Existing snapshot delivery was not weakened or bypassed. Next coherent slice is proposal approval/application using the existing tested-snapshot ownership and permission boundaries, followed by actual verification/repair. No extra setup wizard or speculative database table.
+
+
+## 2026-11-05 — Owner-reviewed snapshot verification
+
+Implemented: inline proposal verification review; explicit native-account consent; durable intent reconciliation/withdrawal; per-step Ask approval; pause/resume/stop; before/after evidence; dispatch-time approval checks; read-only model observation. Next: generic project/runtime onboarding, bounded diagnostic feedback and supervised repair, multi-file/new-file operations, then independently reviewed source delivery. These remain incomplete; snapshot success is not overall goal completion.
+
+
+## 2026-11-05 — Bounded failure feedback and correction proposals
+
+Implemented bounded failure feedback and a scripted end-to-end correction-proposal journey (observe failure -> read original source -> propose correction -> honest final response). Next remain: review a revised snapshot against a controlled fresh baseline, bounded supervised retries, generic runtime onboarding and separately reviewed source delivery. Do not call this an autonomous repair loop or a production-ready coding agent.
+
+
+## 2026-11-05 — Independently verified revision snapshots
+
+Implemented owner-approved revised verification from a clean private baseline, preservation of failed snapshots, deterministic restart resolution, admission rollback/recovery, stale-baseline rejection and Ask/cancel coverage. Remaining: bounded autonomous repair orchestration, generic project/runtime onboarding, multi-file/new-file ordinary-chat changes and separately reviewed source delivery for private revisions. Existing delivery must never substitute the registered snapshot when its hashes differ from revision evidence.
+
+
+## 2026-11-05 — Reviewed project-file delivery
+
+Implemented complete supervised path: proposal -> owner-approved snapshot tests -> safe failure feedback -> revised private snapshot -> passing checks -> separate owner-reviewed source delivery -> durable receipt/current-file check. Covered pending cancellation, Ask action approval, lost response recovery, stale inputs and post-write interruption. Remaining: bounded autonomous repair scheduling, generic runtime onboarding, multi-file/new-file ordinary-chat proposals, release security review and live model quality evaluation. No claim of a completed autonomous commercial agent.
+
+
+### Confirmed source-baseline continuation
+
+After a successful chat-scoped source delivery, the next owner-approved task may derive a private baseline from that canonical delivery task's tested input hashes. The registered resource, file selection, protected tests and original snapshots remain unchanged. All selected project files must match the confirmed delivery; unrelated edits and uncertain/pending delivery receipts are rejected. The new approval records baseline_delivery_task_id and the baseline digest. Private manifest/baseline checks, native test approval and separate delivery approval still apply. This enables repeated supervised tasks without silently rebinding registrations or overwriting old snapshots.
+
+
+## 2026-11-05 — Verified source-effect recovery
+
+Implemented observed recovery of interrupted and terminal-failed source effects; baseline confirmation without delivery claims; immutable attempt history; deterministic no-replay guard; lost-response recovery; stale/divergent/tampered evidence rejection; continued supervised work after confirmed recovered delivery. Remaining: bounded autonomous repair scheduling, generic runtime onboarding, multi-file/new-file chat proposals, live model quality evaluation and release security review. Recovery intentionally cannot force, restore or resolve unverifiable/divergent source.
+
+
+### Goal investigation foundation (2026-11-05)
+- [x] Canonical bounded goal phases, original-request preservation and model/folder/protocol binding.
+- [x] Controller-only review/confirm, durable intents/withdrawal, read-only status and pause/resume/stop APIs.
+- [x] Background continuation using the existing chat dispatcher; uncertain-generation no-replay boundary.
+- [x] Distinguish automated goal instructions and hide private goal metadata in history.
+- [x] Typed desktop goal client, narrow native goal routes and inline approval/progress/control UX.
+- [ ] Explicitly delegated Jarvis goal access; controller ownership is currently required.
+- [ ] Coding/review/testing goal loop with independently evidenced acceptance and existing source-write controls.
+- [ ] Live-model evaluation under a separately approved provider-call allowance.
+
+
+### Desktop goal phase (2026-11-05)
+- [x] Typed goal client and strict scope/budget decoding.
+- [x] Narrow native goal routes; review POST remains read-only and mutations retain uncertainty.
+- [x] Inline owner consent, progress, pause/resume/stop and recent-plan discovery.
+- [x] Durable approval/control recovery across reload, with no automatic approval resend.
+- [x] Current-chat Send blocking, independent chat navigation and network recovery checks.
+- [x] Lazy goal/chat-file chunks and compact light/dark presentation.
+- [ ] Explicit delegated Jarvis goal grants; owner/controller authorization is still required.
+- [ ] Complete coding/review/testing goal loop and independent acceptance verification.
+- [ ] Resolve the existing native PDF renderer timeout and outstanding security findings.
+
+
+### Goal proof bridge phase (2026-11-05)
+- [x] Read-only canonical proposal-verification projection scoped to the goal/chat.
+- [x] Keep evidence visible after investigation Stop and deadline expiry.
+- [x] Strict typed summary decoding and backward compatibility with older goal responses.
+- [x] Observe separately approved verification/delivery progress without hidden work or model calls.
+- [x] Actual private-snapshot and separately approved source-delivery tests on synthetic projects.
+- [ ] Full automatic coding/review/testing goal continuation and independent acceptance evaluation.
+- [ ] Explicit delegated Jarvis goal authority.
+Existing native PDF timeout and unresolved security review remain separate open items.
+
+
+### Reviewed correction-loop phase (2026-11-05)
+- [x] Bind and review a confirmed failed verification within the original goal allowance.
+- [x] Stable confirmation, read-only lookup and withdrawal; no uncertain-call replay.
+- [x] Freeze failure/source context and retain it through pause/resume without refunding rounds.
+- [x] Inline consent/recovery and narrowly allowed native routes.
+- [x] Actual scripted-model failure -> correction -> separately approved passing private revision, preserving failed evidence and unchanged project source.
+- [ ] Policy-authorized unattended correction loops and full goal acceptance evaluation.
+- [ ] Delegated Jarvis authority and live-model quality evaluation under an approved allowance.
+Existing native PDF timeout, PostgreSQL opt-in checks and security review remain open.
+
+
+### Owner outcome acceptance (2026-11-05)
+- [x] Canonical owner-reviewed outcome acceptance for delivered, verified coding proposals.
+- [x] Terminal dispatch/control guards, hash-bound criteria and interrupted-response recovery.
+- [x] Inline desktop review and strict native/client contracts.
+- [ ] Independent evaluation of complete goal acceptance remains separate from human acceptance.
+- [ ] Unattended policy-authorized loops, delegated Jarvis grants and live-model quality evaluation remain open.
+Existing native PDF timeout and outstanding security findings remain open.
+
+
+### Native document rendering recovery (2026-11-05)
+- [x] Resolve the configured native DOCX/PDF rendering timeout with narrow Windows profile environment support.
+- [x] Bound version-probe output and preserve timeout classification without inherited pipe draining.
+- [x] Package and byte-verify the reusable skill; install its wheel only in the private document test runtime.
+- [x] Real chat conversion and styled two-page PDF/preview smoke checks pass.
+The historical native-PDF exclusion above is superseded by this verified fix. Independent goal evaluation, delegated Jarvis grants, unattended policies, PostgreSQL opt-in checks and security signoff remain open.
+
+
+### Approved investigation recovery (2026-11-05)
+- [x] Host lifecycle supervisor for already-approved investigation recovery.
+- [x] Recover missed callbacks and undispatched plans; retain original budgets/deadlines.
+- [x] Skip uncertain generation, changed providers, terminal goals and foreign actors.
+- [x] Bounded indexed discovery, rotating cursor and throttled safe failure logging.
+- [x] Read-only desktop observation and real background-dispatcher acceptance.
+- [ ] Explicit policy grants for unattended verification/correction/source delivery.
+- [ ] Delegated Jarvis grants and independent whole-goal acceptance evaluation.
+The supervisor is bounded investigation recovery, not a complete unattended coding/review/testing loop.
+
+
+### Owner-approved automatic failure investigation (2026-11-05)
+- [x] Single-goal, owner-reviewed automatic failure-investigation policy.
+- [x] Canonical consent/revocation/withdrawal and no-resend request recovery.
+- [x] Supervisor-triggered correction proposals within original rounds/calls/deadline.
+- [x] Separate native verification and source-delivery authority preserved.
+- [x] Revocation before dispatch and during a model request; no wasted Resume reservation.
+- [x] Inline typed desktop controls and narrow native routes.
+- [ ] Policy grants for automatic protected verification and source delivery.
+- [ ] Fresh-grant policy revision/re-enablement, delegated Jarvis authority and independent goal acceptance.
+Revocation is intentionally final per goal in this version; no full unattended coding/testing loop is claimed.
+
+
+### Scoped correction verification (2026-11-06)
+- [x] Owner-scoped native correction-verification policy with Full-access prerequisite.
+- [x] Existing four-step workflow queuing under a distinct capability, not a fake controller.
+- [x] Protected-test/source/profile/executable/permission/deadline validation.
+- [x] Worker protocol marker and execution-time/poll-time revocation checks.
+- [x] Source-delivery separation, strict API/client/native transport and inline consent recovery.
+- [x] Cancellation is not classified as a code fault for automatic investigation.
+- [ ] Explicit scoped source-delivery policy and independent whole-goal acceptance.
+- [ ] Multi-proposal-per-round verification policy, delegated Jarvis grants and live-model quality evaluation.
+A running registered worker is required; this phase does not install/start a general project worker or claim a self-contained unattended product.

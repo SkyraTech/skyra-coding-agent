@@ -88,9 +88,16 @@ def run(request):
     flags=['--headless','--nologo','--nodefault','--norestore','--nofirststartwizard']
     probe=[str(executable),'-env:UserInstallation='+profiles[0].as_uri(),*flags]
     base=[str(executable),'-env:UserInstallation='+profiles[1].as_uri(),*flags]
-    try:version=subprocess.run([*probe,'--version'],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,cwd=job,timeout=10,creationflags=subprocess.CREATE_NO_WINDOW)
+    # The Windows console launcher can leave a child holding stdout open after
+    # timeout. A private file avoids an unbounded communicate() pipe drain.
+    version_path=job/'version.txt'
+    try:
+        with version_path.open('xb') as stream:
+            version=subprocess.run([*probe,'--version'],stdout=stream,stderr=subprocess.DEVNULL,cwd=job,timeout=10,creationflags=subprocess.CREATE_NO_WINDOW)
     except subprocess.TimeoutExpired:raise RenderFailure('renderer_version_timeout') from None
-    renderer_version=version.stdout.decode('utf-8',errors='strict').strip()
+    with version_path.open('rb') as stream:version_bytes=stream.read(201)
+    if len(version_bytes)>200:raise RenderFailure('renderer_version_failed')
+    renderer_version=version_bytes.decode('utf-8',errors='strict').strip()
     if version.returncode or not renderer_version.startswith('LibreOffice '+request['version']+'.') or len(renderer_version)>200:raise RenderFailure('renderer_version_failed')
     try:conversion=subprocess.run([*base,'--convert-to','pdf:writer_pdf_Export','--outdir',str(output),str(source)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,cwd=job,timeout=40,creationflags=subprocess.CREATE_NO_WINDOW)
     except subprocess.TimeoutExpired:raise RenderFailure('renderer_conversion_timeout') from None

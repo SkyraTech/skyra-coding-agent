@@ -12,11 +12,12 @@ import sys
 
 PRODUCT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PRODUCT.parent / 'skyra-jarvis/workers/coding'))
+sys.path.insert(0, str(PRODUCT / 'services/coding/src'))
 from build_e2e import SourceWindowProvider
 from skyra_coding import Workspace
 from jarvis_runtime.responses import ContextBudgetExceeded
 from jarvis_runtime.runtime import HOST_BOUND_SCHEMA
-from jarvis_core.store import encode
+from skyra_coding_service.canonical import encode
 from jarvis_core.limits import SELECTED_CONTEXT_FILES, SELECTED_CONTEXT_BYTES
 
 

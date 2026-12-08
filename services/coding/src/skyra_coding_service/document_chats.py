@@ -11,7 +11,7 @@ import time
 from collections import OrderedDict
 
 from jarvis_core import Conflict, Denied
-from jarvis_core.store import encode
+from .canonical import encode
 from skyra_file_skills.document_agent import DocumentJobs, DocumentJobRequest, ArtifactHandle, DocumentAgentError
 from skyra_file_skills.document_agent.mcp_binding import DocumentBinding
 from .attachments import ID

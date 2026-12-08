@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from jarvis_core.store import Conflict, Denied, encode
+from jarvis_core.store import Conflict, Denied
+from .canonical import encode
 from skyra_coding.registry import ScaffoldRegistry
 from skyra_coding.native import NativeExecutor, NativeProfile
 from skyra_coding.workspace import digest, read_bytes

@@ -36,9 +36,12 @@ export class ModelBindingClient{
   transport:TaskTransport;
   constructor(transport:TaskTransport){this.transport=transport;}
   path(project:string){return `/v1/projects/${identifier(project)}/model-bindings`;}
-  async list(project:string){const data=object(await this.transport.get(this.path(project)));
+  async options(project:string){const data=object(await this.transport.get(this.path(project)));
     if(data.schema_version!==1||data.project_id!==project||!Array.isArray(data.bindings)||data.bindings.length>64)throw new Error('Invalid model binding list.');
-    return data.bindings.map(b=>decode(b,project));}
+    const autoProvider=data.auto_provider;
+    if(autoProvider!==undefined&&(typeof autoProvider!=='string'||!/^catalogue_auto_[a-f0-9]{64}$/.test(autoProvider)))throw new Error('Invalid Auto route.');
+    return {bindings:data.bindings.map(b=>decode(b,project)),autoProvider};}
+  async list(project:string){return (await this.options(project)).bindings;}
   async create(project:string,body:BindingInput){
     body=bindingInput(body);
     const result=decode(await this.transport.post(this.path(project)+'/create',body),project);

@@ -1048,3 +1048,85 @@ Reuse canonical SQLite conversations/messages/model_turns/tasks and existing Pos
 Runtime target states: queued, inspecting, planning, awaiting_input, awaiting_approval, executing, reviewing, testing, repairing, paused, completed, failed and cancelled. These are conceptual target states, not a claim that current APIs support every value. Persist legal transitions and stable step/attempt IDs. Persist dispatch intent before side effects. Unknown remote generation or command outcomes enter reconciliation; never blindly replay writes or provider calls. Checkpointed recovery must revalidate permissions, workspace/file identities and acceptance evidence.
 
 A lightweight host scheduler manages bounded concurrency and fair admission. Resource locks serialize conflicting writes and project commands; separate chats may execute independent work. Read-only inspection can remain concurrent. Heartbeats observe leases/liveness and stalled state without recurring inference by default. The Windows host is required for native execution; future remote worker hosting uses the same contracts with separately granted machine scope.
+
+
+## Proposed goal-plan foundation - 2026-11-04 (implemented slice)
+
+Normal project chat now accepts one bounded action=plan decision per turn. The host binds goal_id to the canonical turn and user_message_id to its original user message; the model supplies only objective, steps, acceptance checks, assumptions and questions. The canonical investigation-result record persists the proposal in existing messages; no new table/session store or execution engine. Within that turn, agent_goal preserves the structured plan across subsequent tool-result/context trimming, without duplicating its full body in the tool-result projection. Existing 24 KB context and four-call limits remain.
+
+All steps are proposed, all criteria unverified and starts_work is false. A second plan stops rather than silently replacing the first or resetting budgets. Tool/host ownership, Stop and fresh workspace checks still apply. Final replies with plans include an explicit proposed/unverified notice. This is not cross-turn goal continuation, user approval, semantic acceptance evaluation, goal resumption or a file-change capability.
+
+
+## Goal continuation and normal-chat change proposals - 2026-11-05
+
+Admission captures up to three validated proposals from the latest 120 same-chat tool records. Only plans whose originating turn completed and whose original user-message identity matches are listed. Bounded discovery limits are explicit. Metadata binds canonical plan text and original request hashes. action=goal recalls only an exact captured reference under current actor/chat ownership, rejecting missing/changed/provenance-invalid records. It returns the proposed steps/criteria plus an original request excerpt (at most 1000 characters, explicitly truncated and bounded within 9500 encoded bytes). Persisted records are parsed only within a 16000-character limit.
+
+Same-turn agent_goal retains recalled criteria across context trimming. A later action=plan is a NEW proposal with a host-authored continued_from link to the exact prior goal/message/hash; the old proposal is immutable. This is explicit model-selected continuation, not automatic attachment of all new prompts to the latest goal, approval, execution resumption or criterion completion. Incomplete/failed originating turns are excluded. Discovery is intentionally bounded, not full-history indexing.
+
+code_proposal.py adds action=change for read-only exact-text replacement previews. It reuses LocalFiles path, protected-file, link, size and identity checks. A successful same-turn read with matching full-file hash must contain the proposed before text. Current source must still match and contain one unique occurrence. Supported UTF-8 LF/CRLF/BOM files retain surrounding bytes/newline style in the proposed hash; mixed endings/UTF-16, sensitive/unobserved/ambiguous content and oversized results are rejected. The result is a canonical proposal with applied=false and tests_run=false. No write, approval endpoint, process execution, new table or alternative source-delivery engine is introduced. Existing tested-snapshot delivery requirements remain intact.
+
+
+## 2026-11-05 — Owner-reviewed snapshot verification
+
+Owner-reviewed snapshot verification now reuses CodingWorkflow, Assignments and the registered FileWorker. No parallel execution engine or database table was introduced. A canonical chat proposal can be reviewed and queued as four fixed steps: baseline test, exact snapshot patch, post-change test and diff. The controller approval binds proposal, project/chat, profile/executable, policy and snapshot hashes. Run creation, assignment and approval history commit together. ReviewedFileWorker checks the durable approval, exact graph and input hashes again before each dispatch; altered inputs block before execution. Existing unrelated workflows retain their execution path.
+
+
+## 2026-11-05 — Bounded failure feedback and correction proposals
+
+Verification evidence now includes a lossy diagnostic projection built at the service boundary. Only recognized categories, selected-file-relative locations, bounded line numbers and TS/CS compiler codes are returned. Raw output stays in the existing private execution evidence; no diagnostic message, assertion value, test name or execution-copy directory is forwarded. The projection is optional for older receipts and does not change canonical run/assignment records. Subsequent turns can observe a failed run, read current original source and prepare a separate correction proposal; no automatic execution or promotion is introduced.
+
+
+## 2026-11-05 — Independently verified revision snapshots
+
+Private revision snapshots are host-derived under the existing evidence directory, keyed by project/proposal digests. The logical resource, selected files, baseline hashes and protected profile stay unchanged. Confirmation creates or validates a clean copy and reuses canonical CodingWorkflow/Assignments with a scoped FileWorker view. Dispatch reconstructs that view from durable approval metadata; it does not replace shared registrations. Old plans without snapshot_kind continue to use the registered snapshot. No new database table or execution engine was introduced.
+
+
+## 2026-11-05 — Reviewed project-file delivery
+
+ProposalDelivery wraps the existing canonical Delivery.preview/prepare/apply writer and SourceDelivery.tick queue. It does not implement another file writer or worker loop. The guarded worker reconstructs the exact run-scoped workspace for registered and private revision snapshots. A durable coding.source_delivery_approved chat receipt, canonical source task, policy grant and queue events are admitted together. The existing journal retains originals and the before/next/written progression. Filesystem effects cannot roll back with SQLite; interrupted effects require reconciliation, not automatic replay.
+
+
+### Confirmed source-baseline continuation
+
+After a successful chat-scoped source delivery, the next owner-approved task may derive a private baseline from that canonical delivery task's tested input hashes. The registered resource, file selection, protected tests and original snapshots remain unchanged. All selected project files must match the confirmed delivery; unrelated edits and uncertain/pending delivery receipts are rejected. The new approval records baseline_delivery_task_id and the baseline digest. Private manifest/baseline checks, native test approval and separate delivery approval still apply. This enables repeated supervised tasks without silently rebinding registrations or overwriting old snapshots.
+
+
+## 2026-11-05 — Verified source-effect recovery
+
+DeliveryRecovery is an observation/evidence layer over the existing source journal and canonical tested delivery plan. It reads selected source hashes, validates journal/task/manifest identity and original backup bytes, and saves a separate hashed delivery_reconciliation artifact plus coding.source_delivery_reconciled chat receipt. Original task state/evidence are unchanged. No new execution engine, source writer or database table is introduced. Recovery status includes independent recovery identity/classification/current_matches; tested_version can support confirmed-baseline continuation, baseline_version yields not_applied.
+
+
+### Goal manager foundation (2026-11-05)
+`goal_runs.py` derives bounded phases from canonical messages and model turns; `goal_api.py` exposes controller-only review, confirmation, intent lookup/withdrawal, status and pause/resume/stop. `local_workbench.py` installs it on the existing host. ChatDispatcher reuses its bounded executor and calls the manager after a terminal turn; no separate scheduler, database table, polling executor or source writer was added. Original request, plan record/hash, folder identity, model/generation settings and protocol are bound to approval. Queue observations use the already-authorized turn and in-memory scheduler state without opening a second SQLite writer inside approval transactions. Duplicate dispatch paths release the scheduler lock before opening Core. Goal controls remain independent of desktop view lifetime. Unobserved generation is never replayed on restart.
+
+
+### Desktop goal integration (2026-11-05)
+`packages/client/src/goals.ts` validates goal catalogues, review budgets, receipts and durable intents. Lazy `GoalWorkspace.tsx` composes that client with the existing authenticated transport and selected-model preparation. App keys it by project/chat, and its activity state blocks Send only for the current chat. Canonical host execution continues independently of view lifetime. Read-only listing polls active goals; response tickets discard stale reads after a control acknowledgment. Goal and chat-file code are separately loaded; the main production JS chunk is about 492.14 KB. No new database table, executor, model-provider implementation or execution permission was added.
+
+
+### Read-only goal verification bridge (2026-11-05)
+`goal_verification.py` projects the existing trusted `ProposalReview.observe` receipt into a bounded per-proposal summary. GoalRuns derives proposal links from its completed canonical model turn before applying pause/stop/deadline presentation, so historical evidence remains available. The observer independently validates same-chat proposal ownership and canonical workflow integrity. Summary fields exclude raw logs, diagnostics and execution controls. No new worker, database table, API mutation or source writer was added. GoalWorkspace follows pending verification/delivery through the existing read-only goal list; it never starts either workflow.
+
+
+### Failure continuation architecture (2026-11-05)
+`goal_followup.py` binds an owner-reviewed failure snapshot to a durable intent and the next canonical goal round. It reuses GoalRuns, ProjectConversation, the existing chat dispatcher, registered verification observer and private revision workflow. No new database table, executor, provider implementation or source writer was added. The captured record links the goal, proposal, verification run/assignment, original source hash, failed replacement and allowlisted checks. Goal guards revalidate canonical admission, source and failure proof before calls/tools. Pause/resume carries that context and consumes remaining rounds; it never refunds reservations. Existing failed snapshots stay intact when separately approved corrected revisions are tested.
+
+
+### Owner outcome acceptance (2026-11-05)
+GoalOutcome observes canonical same-chat completed turns and full verification/delivery receipts. A hash-bound controller review creates one canonical coding.goal_outcome message with no model calls, commands, source writes or new database table. GoalRuns enforces terminal owner_accepted state in status, controls and dispatch guard. Later evidence drift is reported without reopening work.
+
+
+### Native document rendering recovery (2026-11-05)
+The renderer worker retains isolated version/conversion profiles, resource ceilings and fixed commands. Its environment now additionally allowlists USERPROFILE, APPDATA and LOCALAPPDATA, which the native Office runtime needs. Provider keys, database configuration and unrelated environment variables remain excluded. Version output uses a private temporary file with a 201-byte bounded read instead of an inherited stdout pipe.
+
+
+### Approved investigation recovery (2026-11-05)
+GoalSupervisor is a single host-lifecycle background thread with a two-second interruptible wait and non-overlapping ticks. It scans at most 16 goal-start candidates per cycle (hard maximum 32), using a rotating message-ID cursor and excluding expired starts. Only startup-configured controller actors participate. Discovery uses service-owned SQLite partial index skyra_goal_supervision_candidates on messages(id), restricted to bounded canonical coding.goal_started tool records; no new state table/Core schema-version migration. Canonical GoalRuns status/validation remains authoritative.
+
+
+### Owner-approved automatic failure investigation (2026-11-05)
+GoalFailurePolicy binds owner consent to the canonical goal start, model, remaining rounds and original deadline. Policy messages/events reuse existing canonical storage; no new table or executor. GoalFollowup._reserve is shared by manual and policy-authorized continuations, with one reservation per failed proposal. Automatic follow-up records carry an immutable policy reference, revalidated by existing goal/tool guards before and after model calls. GoalSupervisor triggers only confirmed failed checks with active policy and remaining rounds.
+
+
+### Scoped correction verification (2026-11-06)
+GoalVerificationPolicy freezes the goal start, failed-parent proof hash/round, registered workspace/baseline, profile/executable hashes, project permission version and original deadline. A VerificationAuthority capability has its own fixed role and fingerprint; it never impersonates a controller or stores a credential token. ProposalReview opts into this capability only for verification review/confirmation/status. Source delivery, recovery and controls keep controller-only loading. Policy-authorized workflow steps carry policy_guard=goal-verification-v1; policy-aware ReviewedFileWorker validates both the capability and exact graph before execution and during native polling. Existing registered workers advance canonical assignments; no second worker lane is created.

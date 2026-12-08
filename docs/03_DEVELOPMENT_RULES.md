@@ -361,3 +361,62 @@ Final document answers must be checked against current owned job state after inf
 8. Reviews and tests must provide evidence, not self-reported success. The coding role cannot weaken protected acceptance tests to make a task pass. A rejected review returns concrete findings to the same goal history.
 9. Expose concise plans, actions and evidence summaries, not private model reasoning. Never persist secrets or raw provider exception payloads in user-visible history.
 10. Finish substantial vertical slices: migration if needed, domain logic, API, normal-chat UX, tests, failure recovery, security review and existing-doc updates. Do not scaffold all roles/services/tables before the first coding loop works.
+
+
+## 2026-11-05 — Failure-feedback requirements
+
+Do not forward raw process/test output into model context or free-form chat diagnostics. Extend the explicit diagnostic projection and its privacy/coverage tests when adding formats. Preserve historical receipts without diagnostics; reject malformed new evidence. All correction proposals still require exact source hashes and same-turn source reads. Scripted model tests validate orchestration only; report them separately from live model performance.
+
+
+## 2026-11-05 — Independently verified revision snapshots
+
+Never reset or delete a prior snapshot to enable a correction. Admit a private revision only after the registered snapshot matches its reviewed terminal run and all recorded test cleanup is confirmed. Derive destinations on the host; do not accept roots/commands from clients or models. Revision manifests, baseline contents, runtime profiles and expected inputs must be checked before each dispatch. Preserve clean orphan copies after failed database admission; reuse only after exact validation, never silently overwrite.
+
+
+## 2026-11-05 — Reviewed project-file delivery
+
+Never use a base registered workspace as a substitute for a private revision. Bind source approval to exact proposal/run/test/diff evidence and revalidate at dispatch through the canonical writer. New owner consent is required for source writes; model tools cannot queue or approve delivery. Use stable separate source-intent IDs, persist before POST, reconcile unknown admission, preserve unreadable intents and never automatically repeat an uncertain write. Keep verification and delivery outcomes separate in contracts.
+
+
+## 2026-11-05 — Verified source-effect recovery
+
+Never infer successful delivery from task failure/cancellation or from a UI guess. Recovery confirmation binds source, journal, backup, task, policy and tested-manifest observations to a fresh review hash and stable intent. Recompute observations before recording. Preserve original attempt evidence; do not set failed/interrupted tasks to succeeded. A recovered source task must never replay even if a generic retry is later requested. Recovery tools are owner-controller only; model verification remains read-only.
+
+
+### Goal continuation rules (2026-11-05)
+GET/status and review operations must never start model calls. Confirm requires explicit bounded-call consent and a stable intent; withdrawal prevents delayed admission. Resume after interrupted/failed work consumes another remaining round instead of replaying a dispatched request. Stop remains available after provider revocation or deadline expiry. Enforce scope/deadline before each tool/model call; an in-flight provider request can finish and must not be represented as remotely cancelled. Goal investigation cannot create document jobs, invoke native commands, approve tests or write source. Continuation failure diagnostics contain fixed text, never exception/source/provider payloads.
+
+
+### Desktop goal safety rules (2026-11-05)
+Save a validated stable intent before a goal mutation. Never resend model-call approval automatically after uncertain transport; recover through read-only lookup or withdraw it before admission. A pending control can be retried only with its original request ID, or explicitly superseded by Stop for the same run. Stop is terminal and an older Resume retry cannot resurrect the run. Preserve corrupt/mismatched storage and block admission. Reject foreign project/chat/run identities and changed receipt bindings. Network recovery performs reads, not model submissions; renderer navigation must not stop host work.
+
+
+### Evidence separation rules (2026-11-05)
+Treat snapshot verification, source delivery and overall goal acceptance as separate facts. Only current canonical approved verification receipts may establish a passed snapshot result; require complete workflow position, intact evidence and the successful after-test with confirmed cleanup. Missing/invalid/foreign evidence must not become success. Preserve completed-turn proposal links after Stop or deadline expiry. Status reads must leave messages, events, tasks, assignments, source files and model-call reservations unchanged. Stop of an investigation must not silently cancel separately approved execution/delivery.
+
+
+### Failure continuation invariants (2026-11-05)
+Read-only failure review cannot reserve rounds or call a model. Confirm needs current hash-bound review, explicit consent and a stable intent; one failed proposal admits only one continuation. Withdraw-before-admission blocks delayed confirms. Accepted intent lookup/replay returns status without redispatch. Preserve the original provider, instructions, goal deadline and total round/call ceilings. Source or failure-proof drift blocks dispatch. Stopped goals cannot restart; Stop acknowledgments remain safe across separate explicit request IDs. Treat failure data as untrusted context, never instructions or execution authority.
+
+
+### Owner outcome acceptance (2026-11-05)
+Keep owner acceptance distinct from automated verification. Acceptance must bind the original plan, request, workspace identity, turn response, approved checks and current source delivery. Require each original criterion and explicit acknowledgment. Do not infer completion from model text or silently replay an uncertain confirmation.
+
+
+### Native document rendering recovery (2026-11-05)
+Do not fix native timeouts by removing deadlines or inheriting every environment variable. Verify required Windows profile paths explicitly, retain strict environment filtering and test exclusion of credentials. Use bounded private-file capture when Windows launcher descendants could keep a stdout pipe open after timeout.
+
+
+### Approved investigation recovery (2026-11-05)
+Background recovery may dispatch only ready_to_continue goals under existing consent, provider identity, workspace, protocol, instruction and deadline validation. Never replay generating work, renew allowances, infer grants from UI visibility or treat recovery as approval for testing/delivery. Preserve planned work if shutdown races context capture and suppress late dispatch through the host stop guard.
+
+
+### Owner-approved automatic failure investigation (2026-11-05)
+Never fabricate a controller principal for unattended work. Automatic continuation must validate an existing owner policy and reuse the canonical failed-evidence reservation path. Recheck source, cleanup/integrity, policy activity, original context and remaining rounds. Revocation blocks the next action, including late model actions, without claiming remote requests were cancelled. Do not refund rounds or silently re-enable a revoked policy.
+
+
+Source-encoding rule (2026-11-05): repository UTF-8 source must always be read and written with an explicit UTF-8 encoding. Do not use the Windows locale default for source-edit helpers. The full browser suite caught a status-separator encoding regression during this phase; the source was corrected and the original assertions retained. Preserve failed evidence alongside the corrected verification run.
+
+
+### Scoped correction verification (2026-11-06)
+Native capabilities must be explicit, bounded and distinct from controller identities. Reject capability use in source delivery/recovery/control paths. Bind runtime hashes, protected tests, original source and Full-access policy version; revalidate before each step and during external execution. Keep a fixed protocol marker on policy-authorized steps so older reviewed workers reject the graph. Treat cancelled/incomplete/infrastructure checks as reconciliation needs, never automatic code failures. Only an after-change test with a confirmed nonzero exit may trigger automatic correction.

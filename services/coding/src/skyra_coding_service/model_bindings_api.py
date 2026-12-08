@@ -6,7 +6,7 @@ from .model_bindings import BindingInput,register_bindings
 from .postgres import CatalogueConflict,DatabaseUnavailable
 
 
-def install_model_bindings(app,store,vault,runtime,core_database,factory,chat_runtime=None):
+def install_model_bindings(app,store,vault,runtime,core_database,factory,chat_runtime=None,auto_routes=None):
     def owner(request,project):
         from jarvis_core import Core
         caller=getattr(request.state,'principal',None)
@@ -26,7 +26,13 @@ def install_model_bindings(app,store,vault,runtime,core_database,factory,chat_ru
         def read():
             for target in (runtime,chat_runtime):
                 if target is not None:register_bindings(target,store,vault,actor,factory)
-            return {'schema_version':1,'project_id':project,'bindings':store.list(actor,project)}
+            result={'schema_version':1,'project_id':project,'bindings':store.list(actor,project)}
+            alias=(auto_routes or {}).get(project)
+            if alias is not None:
+                route=(chat_runtime or runtime).providers[alias]
+                route.check_scope(actor,project)
+                result['auto_provider']=alias
+            return result
         return run(read)
 
     @app.get('/v1/projects/{project}/model-binding-requests/{request_id}')

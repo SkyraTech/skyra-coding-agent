@@ -324,3 +324,99 @@ Before implementing endpoints, inventory and reuse current conversation/model-tu
 Target commands: submit, inspect state/evidence, approve an exact proposal, supply clarification, pause/resume and cancel. Target event envelope: event ID, goal/task/step IDs, originating chat/project, role, event type, durable ordering and host timestamp, safe typed payload and provenance. Preserve distinct turn, tool call, process run, test run, artifact and delivery IDs. Do not introduce speculative routes or claim compatibility before contract tests.
 
 Tool result states distinguish proposed, dispatched, applied, succeeded, failed, cancelled and unknown; model answers cannot convert unknown into success. Completion evidence includes criterion ID, expected check, actual execution/result identity, content/version identity, time and explicit pass/fail/unsupported status. SSE/streaming, if added, supports cursor-based resumption; durable event history remains authoritative. Jarvis and desktop share these contracts and idempotency rules.
+
+
+## Implemented proposed-plan decision - 2026-11-04
+
+The normal investigation decision adds action=plan and plan={objective,steps,acceptance,assumptions,questions}. Exact fields only; objective <=1000 characters; 1..8 distinct step/acceptance strings, 0..5 assumption/question strings, each <=500 characters; total encoded specification <=8000 bytes. Host validation rejects case/whitespace duplicates and model-supplied authority/status/identity. The existing empty irrelevant envelope fields apply. One plan uses one existing turn round; no new HTTP endpoint.
+
+Canonical coding.investigation_result carries action=plan and host result: goal_id (turn ID), user_message_id, revision (round), state=proposed, acceptance_state=unverified, starts_work=false, objective, ordered host step/criterion IDs, proposed/unverified states and the supplied assumptions/questions. IDs are scoped to that turn/proposal. No public approval or completion contract is introduced. Legacy completed records remain readable; old pending turns with a different protocol checksum fail closed before dispatch.
+
+
+## Implemented recall/change decisions - 2026-11-05
+
+Existing normal-chat decision envelope adds action=goal with query=<exact captured goal_id> and empty path/reply. project_context.goal_plans contains at most three references with message/hash/original-request-hash/objective metadata and explicit 120-record discovery limits. Recall returns only validated proposed/unverified plan state plus source_message_id/source_sha256 and bounded original_request_excerpt/original_request_truncated. Continued plans add host-owned continued_from={goal_id,message_id,sha256}. No model-supplied actor, approval or passed criterion state.
+
+action=change uses path and change={expected_sha256,before,after}. Exact keys only; strings are LF-based, before nonempty, each <=4000 characters, total specification <=10000 encoded bytes. Host result includes stable proposal_id, originating turn/path, source/proposed hashes, before/after, start_line, line_ending, state=proposed, applied=false and tests_run=false. A prior same-turn file read must expose the before text at the expected hash. Every result uses existing coding.investigation_result history; no new HTTP endpoint or application grant. Old pending protocol checksums fail closed.
+
+
+## 2026-11-05 — Owner-reviewed snapshot verification
+
+Controller routes under /v1/conversations/{chat}/changes/{proposal}: GET review/status; GET requests/{intent}; POST confirm, withdraw, control and approve-step. Strict bodies reject caller-supplied command/root/profile authority. Confirmation uses a stable request ID, expected review digest and explicit native consent. Canonical coding.change_approved records bind the run and assignment. The model verification action can only observe an existing same-chat approval captured in context (at most three); it cannot queue, approve, control or deliver source.
+
+
+## 2026-11-05 — Bounded failure feedback and correction proposals
+
+Verification checks may contain diagnostics: origin=untrusted_test_output, coverage=bounded, available/limited booleans, allowlisted categories and at most eight locations {path,line,code?}. Paths are drawn only from approved selected files; codes are TS/CS numeric compiler IDs. Older checks without diagnostics remain readable. No new mutation routes, schema migrations or model execution powers were added. Frontend decoders strip unrelated fields and reject malformed, traversal, absolute and control-character locations.
+
+
+## 2026-11-05 — Independently verified revision snapshots
+
+Approval plan metadata may include snapshot_kind=private_revision, prior_run_id, registered_workspace_sha256 and a host-derived workspace_sha256. prior_run_id anchors the terminal registered snapshot that permits creating a clean private copy; it is not a claim that every revision has run serially in one mutable snapshot. The existing review/confirm routes and native consent are reused; no new client-controlled path or mutation endpoint is introduced. Client review decoding validates the new kind/identity fields and remains compatible with historical plans.
+
+
+## 2026-11-05 — Reviewed project-file delivery
+
+New controller-only chat routes under /v1/conversations/{chat}/changes/{proposal}/delivery: GET review/status, GET requests/{intent}, POST confirm (expected_sha256, request_id, allow_source_write), withdraw, cancel (strict empty body), approve (approval_id). Callers cannot supply a source root, command, target alias or run. coding.source_delivery_approved links the proposal, run, intent and source task. Existing coding_delivery.queued/prepared events and canonical task/evidence records are reused. Verification source_delivery is now not_requested/pending/delivered/cancelled/reconciliation_required; optional source_current distinguishes historical delivery from later owner edits.
+
+
+### Confirmed source-baseline continuation
+
+After a successful chat-scoped source delivery, the next owner-approved task may derive a private baseline from that canonical delivery task's tested input hashes. The registered resource, file selection, protected tests and original snapshots remain unchanged. All selected project files must match the confirmed delivery; unrelated edits and uncertain/pending delivery receipts are rejected. The new approval records baseline_delivery_task_id and the baseline digest. Private manifest/baseline checks, native test approval and separate delivery approval still apply. This enables repeated supervised tasks without silently rebinding registrations or overwriting old snapshots.
+
+
+## 2026-11-05 — Verified source-effect recovery
+
+Controller-only routes under delivery/recovery: GET review/status, GET requests/{intent}, POST confirm (expected_sha256,request_id,acknowledge_observation), POST withdraw (request_id). No caller-supplied outcome, root, command, restore or replay is accepted. coding.source_delivery_reconciled and chat_delivery.reconciled:<review hash> bind independent evidence. DeliveryReceipt may include recovery {id,request_id,classification,current_matches}; original state remains unchanged, while outcome can be delivered or not_applied only with validated recovery evidence. Verification observations carry source_recovery and support not_applied. Historical receipts without recovery remain valid.
+
+
+### Bounded goal API (2026-11-05)
+All routes require the owning controller and strict request bodies; caller paths, commands, authority overrides and budget overrides are rejected.
+- GET `/v1/conversations/{chat}/goals`: bounded same-chat plan/run discovery, no dispatch.
+- POST `/v1/conversations/{chat}/goals/{goal}/review`: `{provider}`; read-only hash-bound plan/budget review.
+- POST `.../goals/{goal}/confirm`: `{provider, expected_sha256, request_id, allow_model_calls}`; durable bounded admission.
+- GET `.../goals/{goal}/requests/{intent}` and POST `.../goals/{goal}/withdraw` (`{request_id}`): resolve/withdraw uncertain admission without replay.
+- GET `/v1/conversations/{chat}/goal-runs/{run}`: evidence-derived state, reservations, scope and unverified acceptance.
+- POST `.../goal-runs/{run}/control`: `{action: pause|resume|stop, request_id}`; durable idempotent control.
+Messages: `coding.goal_started`, `coding.goal_round_reserved`, `coding.goal_turn_started`, `coding.goal_control`. Withdrawal event: `goal.intent_withdrawn`. Goal rounds retain canonical model-turn/call records. HTTP/controller endpoints are implemented; desktop native routing/client controls and delegated-agent access remain pending.
+
+
+### Desktop goal transport (2026-11-05)
+The native transport now allows only the existing goal list, approval review/confirm/withdraw/intent lookup, run status and run-control routes. Goal review is a read-only POST; confirm/withdraw/control remain potentially uncertain mutations. The client carries fixed bounded consent rather than caller-defined budgets or commands. Approval recovery uses GET intent lookup; it does not replay Start. Control recovery retains the original action/request ID; explicit same-run Stop can close an uncertain continuation. No new API, public role, delegated authority or event schema was introduced in this UI phase.
+
+
+### Optional goal verification projection (2026-11-05)
+Existing goal list/status receipts now add `verification`, bounded to their own `proposal_ids`. Each row contains `proposal_id`, `state` (unavailable/not_requested/pending/passed/failed/unconfirmed), `source_delivery` (null or the existing delivery outcome), and `source_current` (boolean only for recorded delivery, otherwise null). Older responses without this field decode to no supplied proof, not inferred success. No new route, mutation, authority or event was introduced. Goal source_writes stays false and acceptance_state stays unverified regardless of a separately approved workflow's result.
+
+
+### Failure followup routes (2026-11-05)
+All routes require the owning controller:
+- GET `/v1/conversations/{chat}/goal-runs/{run}/followup`: read-only current failure/budget review.
+- POST `.../followup/confirm`: `{expected_sha256, request_id, allow_model_calls}`; no budget/provider/command overrides.
+- GET `.../followup/requests/{intent}`: `{state, request_id, receipt}`; receipt remains the original goal identity.
+- POST `.../followup/withdraw`: `{request_id}`; only before admission.
+Messages: `coding.goal_followup` (frozen private evidence), `coding.goal_followup_reserved` and the existing `coding.goal_round_reserved`/model-turn records. Withdrawal event: `goal.followup_withdrawn`. No GET dispatches work. Each continuation consumes existing allowance and requires a separate owner-approved test workflow for a new correction.
+
+
+### Owner outcome acceptance (2026-11-05)
+Controller-only GET /v1/conversations/{chat}/goal-runs/{run}/outcome returns the review. POST .../outcome/confirm accepts expected_sha256, request_id, criterion_ids and acknowledge_acceptance only. GET .../outcome/requests/{intent} reconciles admission; POST .../outcome/withdraw prevents late acceptance. Canonical coding.goal_outcome and goal.outcome_withdrawn retain audit history. Goal status adds owner_accepted plus an owner_acceptance outcome projection with criteria_count and evidence_current; source_writes remains false.
+
+
+### Native document rendering recovery (2026-11-05)
+No API, job/result schema, tool argument or permission changes for the renderer fix. Existing typed renderer failure codes remain in use. Version probing writes only a private temporary diagnostic file; raw native output and environment values are not exposed through chat events.
+
+
+### Approved investigation recovery (2026-11-05)
+No new HTTP route, renderer authority, model argument or approval contract. Recovery uses the existing canonical coding.goal_round_reserved and coding.goal_turn_started events/messages. Internal app.state.goal_supervisor diagnostics expose only counts plus closed/draining state; no prompts, keys, paths or raw failures. Start/Stop/Pause/Resume APIs remain authoritative.
+
+
+### Owner-approved automatic failure investigation (2026-11-05)
+Controller-only /v1/conversations/{chat}/goal-runs/{run}/failure-policy endpoints: GET /review; POST /confirm with expected_sha256, request_id and allow_model_calls; POST /revoke with request_id; GET /requests/{intent}; POST /withdraw with request_id. No extra flags/budgets/commands accepted. Canonical coding.goal_failure_policy and coding.goal_failure_policy_revoked messages plus goal.failure_policy_withdrawn events preserve decisions. GoalRun.failure_policy projects enabled/revoked/expired state, grant/revocation intent IDs, scope automatic_failure_investigation, additional_model_calls=0, native_execution=false and source_writes=false.
+
+
+### Scoped correction verification (2026-11-06)
+Controller-only /v1/conversations/{chat}/goal-runs/{run}/verification-policy endpoints: GET /review; POST /confirm with expected_sha256, request_id, allow_native_execution; GET /requests/{intent}; POST /withdraw and /revoke with request_id. Grant/revoke return the scoped GoalRun. verification_policy projects enabled/revoked/expired state, grant/revocation IDs, native_execution=true, source_writes=false, additional_model_calls=0, maximum_proposals and maximum_steps_per_proposal=4. correction_round is optional canonical status metadata for UI eligibility. Canonical kinds: coding.goal_verification_policy, coding.goal_verification_policy_revoked and goal.verification_policy_withdrawn. Policy-backed coding.change_approved records carry an explicit authorization reference.
+
+### Auto routing for delegated coding
+
+During connection approval a controller can set `template.provider` to `auto`. The service resolves the approved project route and stores its concrete alias and binding fingerprint. Jarvis submits the goal, project session and stable request ID through the existing connection. The job keeps the connection's execution and review permissions. A repeated submission returns the original job. A changed route requires a new connection for new work.
